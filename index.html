@@ -369,6 +369,19 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <div><label for="hCh">通路</label><input id="hCh" list="chList" placeholder="例如 LINE FRIENDS SQUARE"></div>
 <div><label for="hWh">集運倉</label><select id="hWh"></select></div>
 </div>
+<div class="calc" style="margin-top:4px">
+<b style="font-size:15px">實際下單金額</b>
+<div class="row">
+<div><label for="hCur">幣別</label><select id="hCur"><option value="KRW">韓元 ₩</option><option value="JPY">日圓 ¥</option></select></div>
+<div><label for="hFx">外幣金額</label><input id="hFx" type="number" inputmode="decimal" min="0" step="any"></div>
+</div>
+<div class="row">
+<div><label for="hRate">刷卡匯率</label><input id="hRate" type="number" inputmode="decimal" min="0" step="any" placeholder="例如 0.0235"></div>
+<div><label for="hFee">手續費（台幣）</label><input id="hFee" type="number" inputmode="numeric" min="0"></div>
+</div>
+<div><label for="hTwd">台幣實付（信用卡帳單金額，自動算，可改）</label><input id="hTwd" type="number" inputmode="numeric" min="0"></div>
+<p id="hCalc" class="cmsg"></p>
+</div>
 <div class="row">
 <div><label for="hSt">集運狀況</label><select id="hSt"><option>已下單</option><option>已入倉</option><option>已出倉</option><option>已到貨</option></select></div>
 <div><label for="hIntl">國際運費</label><input id="hIntl" type="number" inputmode="numeric" min="0"></div>
@@ -855,7 +868,7 @@ function renderShip(){setTimeout(()=>{try{renderLast()}catch{}});
 <div class="meta">${BST.filter(s=>at[s]).map(s=>`${s} ${short(at[s])}`).join(' → ')}</div>
 <div class="it">${sum.size?[...sum.entries()].map(([k,q])=>`${esc(k)}×${q}`).join('、'):'<span class="meta">還沒勾商品，按「修改」把客人的商品加進來</span>'}</div>
 <div class="meta">${ls.reduce((a,x)=>a+(+x.l.qty||0),0)} 件 · ${cust} 位客人</div>${stamp(b)}
-<div class="fin">國際運費 ${money(b.intl)} · 集運倉附加 ${money(b.extra)}${b.exNote?'（'+esc(b.exNote)+'）':''}${b.note?'<br>'+esc(b.note):''}</div>
+${b.twd?(()=>{const e=bEst(b.id),sym=b.cur==='JPY'?'¥':'₩';return `<div class="fin"><b>實付 ${money(b.twd)}</b>${b.fx?` · ${sym}${Number(b.fx).toLocaleString('en-US')}`:''}${b.rate?` · 匯率 ${b.rate}`:''}${b.fee?` · 手續費 ${money(b.fee)}`:''}${b.fx?` · 實際匯率 ${(b.twd/b.fx).toFixed(5)}`:''}${e.t?`<br>客人商品台幣原價合計 ${money(e.t)}，實付${b.twd>=e.t?'多':'少'} ${money(Math.abs(b.twd-e.t))}`:''}</div>`})():''}<div class="fin">國際運費 ${money(b.intl)} · 集運倉附加 ${money(b.extra)}${b.exNote?'（'+esc(b.exNote)+'）':''}${b.note?'<br>'+esc(b.note):''}</div>
 <div class="act" style="margin-top:8px"><select data-hs="${esc(b.id)}" aria-label="集運狀況">${BST.map(s=>`<option${s===b.status?' selected':''}>${s}</option>`).join('')}</select><button data-he="${esc(b.id)}">修改／勾商品</button></div></div>`}).join(''):`<div class="empty">${batches.length?'沒有符合的商品單':'還沒有商品單。在官網下單後，按「＋ 新增商品單」記下單號，再勾選這張單包含的客人商品。'}</div>`;
 }
 $('hf').onchange=renderShip;
@@ -870,9 +883,19 @@ $('hList').onchange=async e=>{const s=e.target.closest('select[data-hs]');if(!s)
 $('hList').onclick=e=>{const b=e.target.closest('button[data-he]');if(b)openB(bById(b.dataset.he))};
 $('hAdd').onclick=()=>openB(null);
 $('hCancel').onclick=()=>$('hdlg').close();
+let hTwdAuto=true;
+function bEst(id){let t=0,miss=0;orders.forEach(o=>(o.items||[]).forEach(l=>{if(l.bid!==id)return;const p=products.find(x=>x.id===l.pid);const c=p?vtwd(p,l.variant):0;if(!c)miss++;t+=c*(+l.qty||0)}));return{t,miss}}
+function hCalcF(){const fx=+$('hFx').value||0,r=+$('hRate').value||0,fee=+$('hFee').value||0;
+  if(hTwdAuto&&fx&&r)$('hTwd').value=Math.round(fx*r)+fee;
+  const tw=+$('hTwd').value||0,sym=$('hCur').value==='JPY'?'¥':'₩',L=[];
+  if(fx&&tw)L.push(`實際匯率（含手續費）${(tw/fx).toFixed(5)}`);
+  {let t=0,miss=0;hSel.forEach(k=>{const [oid,i]=k.split('|'),l=orders.find(o=>o.id===oid)?.items?.[i];if(!l)return;const p=products.find(x=>x.id===l.pid),c=p?vtwd(p,l.variant):0;if(!c)miss++;t+=c*(+l.qty||0)});const e={t,miss};if(e.t&&tw)L.push(`這張單客人商品的台幣原價合計 ${money(e.t)}，實付${tw>=e.t?'多':'少'} ${money(Math.abs(tw-e.t))}${e.miss?'（部分商品沒成本資料）':''}`)}
+  $('hCalc').textContent=L.join('\n')}
+['hFx','hRate','hFee','hCur'].forEach(i=>$(i).addEventListener('input',hCalcF));
+$('hTwd').addEventListener('input',()=>{hTwdAuto=!$('hTwd').value;hCalcF()});
 function openB(b,preset){editB=b;hDelArm=false;$('hT').textContent=b?'修改商品單':'新增商品單';
   $('hNo').value=b?.no||'';$('hDate').value=b?.date||iso();$('hCh').value=b?.ch||'';$('hSt').value=b?.status||'已下單';
-  $('hIntl').value=b?.intl??'';$('hExtra').value=b?.extra??'';$('hExNote').value=b?.exNote||'';$('hNote').value=b?.note||'';$('hQ').value='';
+  $('hCur').value=b?.cur||(/jp|日本/i.test(b?.ch||'')?'JPY':'KRW');$('hFx').value=b?.fx??'';$('hRate').value=b?.rate??'';$('hFee').value=b?.fee??'';$('hTwd').value=b?.twd??'';hTwdAuto=b?.twd==null;hCalcF();$('hIntl').value=b?.intl??'';$('hExtra').value=b?.extra??'';$('hExNote').value=b?.exNote||'';$('hNote').value=b?.note||'';$('hQ').value='';
   $('hWh').innerHTML='<option value="">（未選）</option>'+vendors.filter(v=>v.type==='集運倉').map(v=>`<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');$('hWh').value=b?.wh||'';
   hSel=new Set(preset||[]);orders.forEach(o=>(o.items||[]).forEach((l,i)=>{if(b&&l.bid===b.id)hSel.add(o.id+'|'+i)}));
   $('hDel').classList.toggle('hide',!b);$('hDel').textContent='刪除這張商品單';$('hMsg').textContent='';hRender();$('hdlg').showModal()}
@@ -882,7 +905,7 @@ function hCands(){const q=$('hQ').value.trim().toLowerCase(),g=new Map();
     const name=lname(l)+(l.variant!=='單一款'?'（'+l.variant+'）':'');
     if(q&&!(name+' '+(o.customer||'')).toLowerCase().includes(q)&&!hSel.has(k))return;
     if(!g.has(name))g.set(name,[]);g.get(name).push({k,o,l})}));return g}
-function hRender(){const g=hCands();let n=0;hSel.forEach(k=>{const [oid,i]=k.split('|');n+=+(orders.find(o=>o.id===oid)?.items?.[i]?.qty)||0});
+function hRender(){setTimeout(hCalcF);const g=hCands();let n=0;hSel.forEach(k=>{const [oid,i]=k.split('|');n+=+(orders.find(o=>o.id===oid)?.items?.[i]?.qty)||0});
   $('hCnt').textContent=`已勾 ${n} 件`;
   $('hLines').innerHTML=g.size?[...g.entries()].map(([name,rs],gi)=>{const all=rs.every(r=>hSel.has(r.k));const tq=rs.reduce((a,r)=>a+(+r.l.qty||0),0);
     return `<div class="hg"><label class="sw"><input type="checkbox" data-hg="${gi}"${all?' checked':''}> <b>${esc(name)}</b>&nbsp;共 ${tq} 件</label><div class="hl">${rs.map(r=>`<label class="sw"><input type="checkbox" data-hk="${esc(r.k)}"${hSel.has(r.k)?' checked':''}> ${esc(r.o.customer||'（未填名稱）')} ×${+r.l.qty} <small style="color:var(--mute)">${esc(r.o.date)} · ${esc(r.o.status)}</small></label>`).join('')}</div></div>`}).join(''):'<div class="empty">沒有還沒下單的客人商品</div>';
@@ -893,7 +916,7 @@ $('hLines').onchange=e=>{const t=e.target;if(t.dataset.hk){t.checked?hSel.add(t.
   if(t.dataset.hg!=null){hGroups[+t.dataset.hg].forEach(r=>t.checked?hSel.add(r.k):hSel.delete(r.k))}hRender()};
 $('hform').onsubmit=async e=>{e.preventDefault();const no=$('hNo').value.trim();if(!no){$('hMsg').textContent='請填商品單號';return}
   const st=$('hSt').value,at={...(editB?.stAt||{})};if(!at[st])at[st]=Date.now();
-  const d={no,date:$('hDate').value,ch:$('hCh').value.trim(),wh:$('hWh').value,status:st,stAt:at,intl:+$('hIntl').value||0,extra:+$('hExtra').value||0,exNote:$('hExNote').value.trim(),note:$('hNote').value.trim(),updated:Date.now()};
+  const d={cur:$('hCur').value,fx:+$('hFx').value||null,rate:+$('hRate').value||null,fee:+$('hFee').value||0,twd:+$('hTwd').value||null,no,date:$('hDate').value,ch:$('hCh').value.trim(),wh:$('hWh').value,status:st,stAt:at,intl:+$('hIntl').value||0,extra:+$('hExtra').value||0,exNote:$('hExNote').value.trim(),note:$('hNote').value.trim(),updated:Date.now()};
   $('hSave').disabled=true;$('hMsg').textContent='儲存中…';
   try{let id=editB?.id;if(id)await db.doc('batches/'+id).update(d);else id=(await db.collection('batches').add({...d,created:Date.now()})).id;
     for(const o of orders){let ch=false;const items=(o.items||[]).map((l,i)=>{const want=hSel.has(o.id+'|'+i);
