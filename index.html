@@ -161,6 +161,9 @@ pre.mx{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:12px
 .tag{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;background:var(--line)}
 .tag.on{background:var(--acc);color:#fff}
 .sw{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)}
+.calc{background:var(--soft);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.urlrow{display:flex;gap:8px}.urlrow input{flex:1;min-width:0}.urlrow button{flex:0 0 auto}
+.cmsg{margin:0;font-size:13px;color:var(--mute);white-space:pre-line}.cmsg:empty{display:none}
 .sw input{width:22px;height:22px;min-height:0}
 dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:#0008}
@@ -185,6 +188,15 @@ dialog h2{margin:0;font-size:20px}
 <div><label for="sDep">訂金比例（%）</label><input id="sDep" type="number" inputmode="numeric" min="0" max="100"></div>
 <div><label for="sVar">預設款式（逗號分隔）</label><input id="sVar"></div>
 </div>
+<h2 style="margin-top:16px">計價設定</h2>
+<div class="row">
+<div><label for="sShip50">運費（每 50g）</label><input id="sShip50" type="number" inputmode="numeric" min="0"></div>
+<div><label for="sPack">包材預設</label><input id="sPack" type="number" inputmode="numeric" min="0"></div>
+</div>
+<div class="row">
+<div><label for="sFeeLo">代購費（台幣原價未滿 $500）</label><input id="sFeeLo" type="number" inputmode="numeric" min="0"></div>
+<div><label for="sFeeHi">代購費（$500 以上）</label><input id="sFeeHi" type="number" inputmode="numeric" min="0"></div>
+</div>
 <div style="margin-top:8px"><label for="sHello">明細開頭問候語</label><textarea id="sHello" rows="2"></textarea></div>
 <div style="margin-top:8px"><label for="sFoot">明細結尾提醒</label><textarea id="sFoot" rows="2"></textarea></div>
 <div class="row" style="margin-top:8px"><button id="sSave" class="p" style="flex:0 0 auto">儲存設定</button><span id="smsg" style="font-size:14px;color:var(--mute)"></span></div>
@@ -195,6 +207,20 @@ dialog h2{margin:0;font-size:20px}
 
 <dialog id="dlg"><form id="pform" method="dialog">
 <h2 id="dlgT">商品</h2>
+<div class="calc">
+<label for="cUrl">官網網址（貼上後按「抓取」，自動填好價格、角色和庫存）</label>
+<div class="urlrow"><input id="cUrl" type="url" inputmode="url" placeholder="https://linefriendssquare.com/products/..."><button type="button" id="cGo" class="p">抓取</button></div>
+<p id="cMsg" class="cmsg"></p>
+<div class="row">
+<div><label for="cCur">幣別</label><select id="cCur"><option value="KRW">韓元 ₩</option><option value="JPY">日圓 ¥</option><option value="TWD">台幣（不用換算）</option></select></div>
+<div><label for="cFx">外幣價格</label><input id="cFx" type="number" inputmode="decimal" min="0" step="any"></div>
+</div>
+<div class="row">
+<div><label for="cRate">匯率（1 外幣＝幾台幣）</label><input id="cRate" type="number" inputmode="decimal" min="0" step="any"></div>
+<div><label for="fPack">包材</label><input id="fPack" type="number" inputmode="numeric" min="0"></div>
+</div>
+<label class="sw"><input type="checkbox" id="cHalf"> 運費只算一半（日本通路）</label>
+</div>
 <div><label for="fName">商品名稱</label><input id="fName" required></div>
 <div><label for="fCh">通路（分類）</label><input id="fCh" list="chList" placeholder="例如 LINE FRIENDS SQUARE"><datalist id="chList"></datalist></div>
 <div class="row">
@@ -202,14 +228,14 @@ dialog h2{margin:0;font-size:20px}
 <div><label for="fOrig">官方原價</label><input id="fOrig" placeholder="例如 ₩15,000"></div>
 </div>
 <div class="row">
-<div><label for="fTwd">台幣原價</label><input id="fTwd" type="number" inputmode="numeric" min="0"></div>
+<div><label for="fTwd">台幣原價（自動進位到 5）</label><input id="fTwd" type="number" inputmode="numeric" min="0"></div>
 <div><label for="fWt">克數（g）</label><input id="fWt" type="number" inputmode="numeric" min="0"></div>
 </div>
 <div class="row">
-<div><label for="fShip">運費</label><input id="fShip" type="number" inputmode="numeric" min="0"></div>
+<div><label for="fShip">韓端／日端運費</label><input id="fShip" type="number" inputmode="numeric" min="0"></div>
 <div><label for="fFee">代購費</label><input id="fFee" type="number" inputmode="numeric" min="0"></div>
 </div>
-<p id="fCalc" style="margin:0;font-size:14px;background:var(--soft);border-radius:10px;padding:8px 12px"></p>
+<p id="fCalc" style="white-space:pre-line;margin:0;font-size:14px;background:var(--soft);border-radius:10px;padding:8px 12px"></p>
 <div><label for="fVar">款式（逗號分隔，留空＝單一款）</label><input id="fVar"></div>
 <div><label for="fSold">售罄款式（逗號分隔，會顯示售罄、不能點）</label><input id="fSold" placeholder="例如 MANG,TATA"></div>
 <div><label for="fVurl">各角色官網（每行一個：角色 網址）</label><textarea id="fVurl" rows="4" placeholder="KOYA https://..."></textarea></div>
@@ -231,7 +257,7 @@ dialog h2{margin:0;font-size:20px}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Math.round(+n||0).toLocaleString('zh-TW');
-const DEF={keep:20,dep:50,variants:'KOYA,RJ,SHOOKY,MANG,CHIMMY,TATA,COOKY',hello:'嗨嗨～收到您的訂單嘍～以下是訂單明細跟您確認一下',foot:'付款完成後請提供帳號後五碼～'};
+const DEF={keep:20,dep:50,variants:'KOYA,RJ,SHOOKY,MANG,CHIMMY,TATA,COOKY',hello:'嗨嗨～收到您的訂單嘍～以下是訂單明細跟您確認一下',foot:'付款完成後請提供帳號後五碼～',ship50:50,pack:0,feeLo:50,feeHi:100};
 function pay(sub){const k=+settings.keep||0,d=settings.dep??50;return{dep:Math.ceil(sub*d/100),full:Math.max(sub-k,0),keep:Math.min(k,sub),d}}
 let db=null,assets=null,products=[],orders=[],settings={...DEF},loaded={p:0,o:0,s:0};
 let curCat='',cart=[],editingId=null,editP=null,delArm=null;
@@ -270,7 +296,7 @@ function renderProducts(){
     return `<div class="pc"><div class="ph">${img(p)}</div><div class="bd">${p.channel?`<span class="chtag">${esc(p.channel)}</span>`:''}<div class="hd"><h3>${esc(p.name)}</h3><div class="pr">${money(p.price)}</div></div>${olinks(p)}${so.length?`<div style="font-size:13px;color:var(--acc)">售罄：${so.map(esc).join('、')}</div>`:''}<div class="chips">${vs.map(v=>{const c=cnt(p.id,v);return so.includes(v)?`<button class="so" data-p="${esc(p.id)}" data-v="${esc(v)}" aria-label="加入 ${esc(v)}（售罄）"><s>${esc(v)}</s><small>售罄</small>${c?`<b>${c}</b>`:''}</button>`:`<button data-p="${esc(p.id)}" data-v="${esc(v)}" aria-label="加入 ${esc(v)}">${esc(v)}${c?`<b>${c}</b>`:''}</button>`}).join('')}</div></div></div>`}).join('');
 }
 $('plist').onclick=e=>{const b=e.target.closest('button[data-p]');if(!b)return;const p=products.find(x=>x.id===b.dataset.p);if(!p)return;
-  const v=b.dataset.v;const l=cart.find(x=>x.pid===p.id&&x.variant===v);if(l)l.qty++;else cart.push({pid:p.id,name:p.name,variant:v,price:+p.price||0,cost:+p.twd||0,ship:+p.shipFee||0,qty:1});renderCart();renderProducts()};
+  const v=b.dataset.v;const l=cart.find(x=>x.pid===p.id&&x.variant===v);if(l)l.qty++;else cart.push({pid:p.id,name:p.name,variant:v,price:+p.price||0,cost:(+p.twd||0)+(+p.pack||0),ship:+p.shipFee||0,qty:1});renderCart();renderProducts()};
 $('q').oninput=renderProducts;
 $('cats').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;curCat=b.dataset.c;renderProducts()};
 
@@ -367,16 +393,65 @@ $('prows').onclick=e=>{const b=e.target.closest('button[data-ed]');if(b)openP(pr
 $('addP').onclick=()=>openP(null);
 let pendingPhoto=null,delP=0;
 function openP(p){editP=p;pendingPhoto=null;$('dlgT').textContent=p?'編輯商品':'新增商品';$('fName').value=p?.name||'';$('fCh').value=p?.channel||($('pc').value!=='未分類'?$('pc').value:'');$('fPrice').value=p?.price??'';$('fOrig').value=p?.origPrice||'';$('fVar').value=p?(p.variants||[]).join(','):settings.variants;$('fUrl').value=p?.url||'';$('fTwd').value=p?.twd??'';$('fWt').value=p?.weight??'';$('fShip').value=p?.shipFee??'';$('fFee').value=p?.fee??'';shipAuto=p?.shipFee==null;fCalc();$('fSold').value=(p?.soldOut||[]).join(',');$('fVurl').value=Object.entries(p?.variantUrls||{}).map(([k,u])=>k+' '+u).join('\n');$('fListed').checked=p?!!p.listed:true;$('fPhoto').value='';$('fPhMsg').textContent=p?.photo?'已有照片，選新照片會取代':'';$('fMsg').textContent='';$('fDel').classList.toggle('hide',!p);$('fDel').textContent='刪除這個商品';
+  $('cUrl').value=p?.url||'';$('cMsg').textContent='';$('cCur').value=p?.currency&&['KRW','JPY','TWD'].includes(p.currency)?p.currency:'KRW';$('cFx').value=p?.fx??'';$('cRate').value=p?.rate??'';$('fPack').value=p?(p.pack??''):(settings.pack??'');$('cHalf').checked=p?!!p.half:false;
+  twdAuto=!p||p.twd==null;feeAuto=!p||p.fee==null;priceAuto=!p;fCalc();
   if(!assets){$('fPhoto').disabled=true;$('fPhMsg').textContent='目前無法上傳照片'}else $('fPhoto').disabled=false;
   $('dlg').showModal()}
 let shipAuto=true;
 const numOrNull=i=>$(i).value===''?null:+$(i).value;
 const r5=x=>Math.ceil(x/5-1e-9)*5;
-function fCalc(){const t=+$('fTwd').value||0,sh=+$('fShip').value||0,f=+$('fFee').value||0,pr=+$('fPrice').value||0;
-  $('fCalc').textContent=t?`公式定價 ${money(r5(t+sh+f))} · 目前售價 ${money(pr)} · 每件利潤約 ${money(pr-t-sh)}`:'填台幣原價、克數、代購費，會自動算定價和利潤';}
-$('fWt').oninput=()=>{const g=+$('fWt').value;if(shipAuto&&g)$('fShip').value=Math.ceil(g/50)*50;fCalc()};
-$('fShip').oninput=()=>{shipAuto=false;fCalc()};
-['fTwd','fFee','fPrice'].forEach(i=>$(i).addEventListener('input',fCalc));
+let twdAuto=true,feeAuto=true,priceAuto=true;
+const num=i=>+$(i).value||0;
+function fCalc(){const t=num('fTwd'),sh=num('fShip'),f=num('fFee'),pk=num('fPack'),pr=num('fPrice');
+  $('fCalc').textContent=t?`台幣原價 ${money(t)} ＋ 運費 ${money(sh)} ＋ 包材 ${money(pk)} ＋ 代購費 ${money(f)} ＝ 公式定價 ${money(r5(t+sh+pk+f))}\n目前售價 ${money(pr)} · 每件利潤約 ${money(pr-t-sh-pk)}`:'貼官網網址按「抓取」，或自己填外幣價格、匯率、克數，會自動算定價和利潤';}
+function recompute(){
+  const cur=$('cCur').value,fx=num('cFx'),rate=cur==='TWD'?1:num('cRate');
+  if(twdAuto&&fx&&rate)$('fTwd').value=r5(fx*rate);
+  const g=num('fWt');
+  if(shipAuto&&g){const s=Math.ceil(g/50)*(settings.ship50===''||settings.ship50==null?50:+settings.ship50);$('fShip').value=$('cHalf').checked?Math.ceil(s/2):s}
+  const t=num('fTwd');
+  if(feeAuto&&t)$('fFee').value=t<500?(+settings.feeLo||0):(+settings.feeHi||0);
+  if(priceAuto&&t)$('fPrice').value=r5(t+num('fShip')+num('fFee')+num('fPack'));
+  fCalc();
+}
+['cFx','cRate','fWt','fPack'].forEach(i=>$(i).addEventListener('input',recompute));
+['cCur','cHalf'].forEach(i=>$(i).addEventListener('change',()=>{if(i==='cHalf')shipAuto=true;recompute()}));
+$('fTwd').addEventListener('input',()=>{twdAuto=false;recompute()});
+$('fShip').addEventListener('input',()=>{shipAuto=false;recompute()});
+$('fFee').addEventListener('input',()=>{feeAuto=false;recompute()});
+$('fPrice').addEventListener('input',()=>{priceAuto=false;fCalc()});
+$('cGo').onclick=async()=>{
+  const u=$('cUrl').value.trim();
+  if(!/^https:\/\//.test(u)){$('cMsg').textContent='請貼 https:// 開頭的官網網址';return}
+  if(!SB){$('cMsg').textContent='還沒連上資料庫';return}
+  $('cGo').disabled=true;$('cMsg').textContent='抓取中…大約 5～15 秒';
+  try{
+    const {data:d,error}=await SB.functions.invoke('fetch-product',{body:{url:u}});
+    if(error)throw error;if(!d||!d.ok)throw new Error(d?.error||'沒有回應');
+    const jp=d.currency==='JPY',sym=jp?'¥':'₩',fmt=n=>sym+Number(n).toLocaleString('en-US');
+    if(!$('fName').value.trim())$('fName').value=d.name||d.title||'';
+    $('fCh').value=jp?'LINE FRIENDS SQUARE JP':'LINE FRIENDS SQUARE';
+    $('cCur').value=d.currency;$('cFx').value=d.price;if(d.rate)$('cRate').value=(+d.rate).toFixed(5);
+    $('cHalf').checked=jp;$('fOrig').value=fmt(d.price);
+    if(d.weight)$('fWt').value=d.weight;
+    const its=d.items||[],single=its.length===1&&its[0].char==='單一款';
+    $('fVar').value=single?'':its.map(i=>i.char).join(',');
+    $('fSold').value=its.filter(i=>!i.available).map(i=>i.char).join(',');
+    $('fVurl').value=its.some(i=>i.url!==d.url)?its.map(i=>i.char+' '+i.url).join('\n'):'';
+    $('fUrl').value=d.url;
+    twdAuto=shipAuto=feeAuto=priceAuto=true;recompute();
+    const ok=its.filter(i=>i.available).map(i=>i.char),no=its.filter(i=>!i.available).map(i=>i.char);
+    const m=[];
+    m.push(single?(its[0].available?'有貨':'售罄'):`有貨：${ok.join('、')||'無'}`+(no.length?`\n售罄：${no.join('、')}`:''));
+    if(d.compare&&d.compare>d.price)m.push(`特價中，原價 ${fmt(d.compare)}`);
+    const diff=its.filter(i=>i.price!==d.price);
+    if(diff.length)m.push(`⚠️ 這些角色價格不同：${diff.map(i=>i.char+' '+fmt(i.price)).join('、')}（售價是用 ${fmt(d.price)} 算的）`);
+    m.push(d.weight?`重量 ${d.weight}g（${d.weightNote||'官網'}）`:'⚠️ 官網沒寫重量，請自己填克數');
+    if(d.rate)m.push(`匯率 ${(+d.rate).toFixed(5)}（今天的市場匯率，可以自己改）`);
+    $('cMsg').textContent=m.join('\n');
+  }catch(e){$('cMsg').textContent='抓不到：'+(e?.message||e)+'\n可以自己填外幣價格、匯率和克數。'}
+  finally{$('cGo').disabled=false}
+};
 $('fCancel').onclick=()=>$('dlg').close();
 $('fPhoto').onchange=async()=>{const f=$('fPhoto').files[0];if(!f)return;$('fPhMsg').textContent='處理中…';
   try{const bm=await createImageBitmap(f);const k=Math.min(1,900/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);pendingPhoto=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));$('fPhMsg').textContent='照片已選好，按儲存上傳'}catch{pendingPhoto=f;$('fPhMsg').textContent='照片已選好'}};
@@ -385,7 +460,7 @@ $('pform').onsubmit=async e=>{e.preventDefault();if(!db)return;
   try{
     let photo=editP?.photo||null;
     if(pendingPhoto&&assets){const r=await assets.upload(pendingPhoto);photo=r.id}
-    const d={name:$('fName').value.trim(),channel:$('fCh').value.trim(),price:+$('fPrice').value||0,origPrice:$('fOrig').value.trim(),variants:vlist($('fVar').value),soldOut:vlist($('fSold').value),variantUrls:parseVurl($('fVurl').value),twd:numOrNull('fTwd'),weight:numOrNull('fWt'),shipFee:numOrNull('fShip'),fee:numOrNull('fFee'),url:$('fUrl').value.trim(),photo,listed:$('fListed').checked,currency:editP?.currency||'',created:editP?.created||Date.now()};
+    const d={name:$('fName').value.trim(),channel:$('fCh').value.trim(),price:+$('fPrice').value||0,origPrice:$('fOrig').value.trim(),variants:vlist($('fVar').value),soldOut:vlist($('fSold').value),variantUrls:parseVurl($('fVurl').value),twd:numOrNull('fTwd'),weight:numOrNull('fWt'),shipFee:numOrNull('fShip'),fee:numOrNull('fFee'),url:$('fUrl').value.trim(),photo,listed:$('fListed').checked,currency:$('cCur').value,fx:numOrNull('cFx'),rate:numOrNull('cRate'),pack:numOrNull('fPack'),half:$('cHalf').checked,created:editP?.created||Date.now()};
     if(editP)await db.doc('products/'+editP.id).set(d);else await db.collection('products').add(d);
     $('dlg').close();
   }catch(err){$('fMsg').textContent='儲存失敗：'+(err?.message||'請再試一次')}
@@ -393,8 +468,8 @@ $('pform').onsubmit=async e=>{e.preventDefault();if(!db)return;
 $('fDel').onclick=async()=>{if(Date.now()-delP<3000){try{await db.doc('products/'+editP.id).delete();$('dlg').close()}catch{$('fMsg').textContent='刪除失敗'}}else{delP=Date.now();$('fDel').textContent='再按一次確認刪除'}};
 
 /* 設定 */
-function fillSettings(){$('sKeep').value=settings.keep;$('sDep').value=settings.dep;$('sVar').value=settings.variants;$('sHello').value=settings.hello;$('sFoot').value=settings.foot??''}
-$('sSave').onclick=async()=>{if(!db)return;const d={keep:+$('sKeep').value||0,dep:$('sDep').value===''?50:+$('sDep').value,variants:$('sVar').value.trim(),hello:$('sHello').value.trim(),foot:$('sFoot').value.trim()};try{await db.doc('settings/main').set(d);$('smsg').textContent='已儲存'}catch{$('smsg').textContent='儲存失敗'}setTimeout(()=>$('smsg').textContent='',3000)};
+function fillSettings(){$('sKeep').value=settings.keep;$('sDep').value=settings.dep;$('sVar').value=settings.variants;$('sHello').value=settings.hello;$('sFoot').value=settings.foot??'';$('sShip50').value=settings.ship50??50;$('sPack').value=settings.pack??0;$('sFeeLo').value=settings.feeLo??50;$('sFeeHi').value=settings.feeHi??100}
+$('sSave').onclick=async()=>{if(!db)return;const d={keep:+$('sKeep').value||0,dep:$('sDep').value===''?50:+$('sDep').value,variants:$('sVar').value.trim(),hello:$('sHello').value.trim(),foot:$('sFoot').value.trim(),ship50:$('sShip50').value===''?50:+$('sShip50').value,pack:+$('sPack').value||0,feeLo:$('sFeeLo').value===''?50:+$('sFeeLo').value,feeHi:$('sFeeHi').value===''?100:+$('sFeeHi').value};try{await db.doc('settings/main').set(d);$('smsg').textContent='已儲存'}catch{$('smsg').textContent='儲存失敗'}setTimeout(()=>$('smsg').textContent='',3000)};
 
 /* boot */
 function boot(d){d=d||{};if(Array.isArray(d.cart))cart=d.cart;editingId=d.editingId||null;curCat=d.curCat||'';$('cust').value=d.cust||'';$('onote').value=d.note||'';$('odate').value=d.odate||iso();$('ptype').value=d.ptype||'未付款';$('paid').value=d.paid||'';renderCart();renderProducts();renderOrders();renderProdAdmin()}
