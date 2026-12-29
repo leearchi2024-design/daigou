@@ -470,7 +470,7 @@ function mingxi(o){
   L.push('────────',`商品小計：${money(sub)}（共 ${o.count} 件）`);
   if(o.note)L.push(`備註：${o.note}`);
   L.push('────────','付款方式：',`${p.d===50?'五成':p.d+'%'}訂金：${p.dep}`,`全額：${p.full}${p.keep?`（${p.keep}留賣貨便）`:''}`);
-  if((+o.paid||0)>0||(o.paidType&&o.paidType!=='未付款'))L.push('────────',`已付款項：${o.paidType||'其他'}`,`已付款的金額：${+o.paid||0}`,`尚需付款：${Math.max(p.full-(+o.paid||0),0)}`);
+  if((+o.paid||0)>0||(o.paidType&&o.paidType!=='未付款'))L.push('────────',`已付款項：${o.paidType||'其他'}`,`已付款的金額：${+o.paid||0}`,`尚需付款：${Math.max(sub-(+o.paid||0),0)}${p.keep&&(+o.paid||0)>=p.full?`（${p.keep} 留賣貨便）`:''}`);
   if(settings.foot)L.push('',settings.foot);
   return L.join('\n');
 }
@@ -508,7 +508,7 @@ $('save').onclick=async()=>{
 
 /* ---------- 訂單 ---------- */
 function ofin(o){let amt=0,cost=0,ship=0,miss=0;(o.items||[]).forEach(l=>{const p=products.find(x=>x.id===l.pid)||{};const q=+l.qty||0;const c=l.cost??p.twd,sh=l.ship??p.shipFee;if(c==null)miss++;amt+=(+l.price||0)*q;cost+=(+c||0)*q;ship+=(+sh||0)*q});return{amt,cost,ship,profit:amt-cost-ship,miss}}
-function opay(o){const f=pay(+o.subtotal||0).full;let pd=+o.paid||0;if(!pd&&['已付款','已出貨','已完成'].includes(o.status))pd=f;return{full:f,paid:pd,due:Math.max(f-pd,0)}}
+function opay(o){const sub=+o.subtotal||0,f=pay(sub).full;let pd=+o.paid||0;if(!pd&&['已付款','已出貨','已完成'].includes(o.status))pd=f;return{full:f,paid:pd,due:Math.max(sub-pd,0)}}
 function renderOrders(){
   const q=$('oq').value.trim().toLowerCase(),f=$('of').value;
   const list=orders.filter(o=>(!f||o.status===f)&&(!q||(o.customer||'').toLowerCase().includes(q)||o.items?.some(l=>(l.name+l.variant).toLowerCase().includes(q))));
