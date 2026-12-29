@@ -73,7 +73,7 @@ main{max-width:1100px;margin:auto;padding:16px 16px 120px}
 
 <style>
 .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:860px){.grid2{grid-template-columns:minmax(0,1fr) 360px}.cartbox{position:sticky;top:130px;align-self:start}#bar{display:none!important}}
+@media(min-width:860px){.grid2{grid-template-columns:minmax(0,1fr) 360px}.cartbox{position:sticky;top:calc(var(--hh,130px) + 12px);align-self:start;max-height:calc(100vh - var(--hh,130px) - 24px);max-height:calc(100dvh - var(--hh,130px) - 24px);overflow-y:auto;overscroll-behavior:contain}#bar{display:none!important}}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
 .row>*{flex:1 1 140px}
 .cats{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}.cats button{flex:none;border-radius:99px;min-height:40px;background:var(--card);border:1.5px solid var(--line)}.cats button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -452,6 +452,7 @@ let curCat='',cart=[],editingId=null,editP=null,delArm=null;
 const ST=['未付款','已付款','已出貨','已完成'];
 
 /* tabs */
+(()=>{const h=document.querySelector('header');const f=()=>document.documentElement.style.setProperty('--hh',h.offsetHeight+'px');f();try{new ResizeObserver(f).observe(h)}catch{addEventListener('resize',f)}})();
 const views={order:'v-order',list:'v-list',prod:'v-prod',wait:'v-wait',ship:'v-ship',pack:'v-pack',task:'v-task',vend:'v-vend'};
 const USERS={'leevivi@mail.com':{name:'LEEVIVI',label:'主帳號',role:'admin'},'xuan@mail.com':{name:'XUAN',label:'包貨',role:'pack'}};
 const ROLE_TABS={admin:['order','list','prod','wait','ship','pack','task','vend'],pack:['pack','task','vend']};
