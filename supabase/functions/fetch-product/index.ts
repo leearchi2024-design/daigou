@@ -33,6 +33,22 @@ function weightFrom(html: string): number | null {
   }
   return best;
 }
+// 從網頁文字找官方尺寸（제품크기: 200*230 (mm)、製品サイズ W100 × D50 × H130(mm)），換成公分；好幾個時取最大的
+function sizeFrom(html: string): { text: string; dims: number[] } | null {
+  const t = (html || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&times;/g, "×");
+  const re = /(제품\s*크기|제품\s*사이즈|사이즈|크기|製品サイズ|商品サイズ|サイズ|寸法|size)\s*[:：]?\s*([^\n]{0,80}?)(mm|cm|㎜|㎝|ｍｍ|ｃｍ)/gi;
+  let best: { text: string; dims: number[] } | null = null, bestV = 0;
+  for (const m of t.matchAll(re)) {
+    const nums = (m[2].match(/\d+(?:\.\d+)?/g) || []).map(Number).filter((n) => n > 0);
+    if (nums.length < 2 || nums.length > 3) continue;
+    const mm = /mm|㎜|ｍｍ/i.test(m[3]);
+    const dims = nums.map((n) => Math.round((mm ? n / 10 : n) * 10) / 10);
+    if (dims.some((d) => d > 200)) continue;
+    const v = dims.reduce((x, y) => x * y, 1);
+    if (v > bestV) { bestV = v; best = { text: (m[2] + m[3]).replace(/\s+/g, " ").trim(), dims }; }
+  }
+  return best;
+}
 async function getText(u: string, cur: string) {
   const country = cur === "JPY" ? "JP" : "KR";
   u += (u.includes("?") ? "&" : "?") + `currency=${cur}&country=${country}`;
@@ -65,9 +81,12 @@ async function shopify(u: URL) {
   const p = await getJSON(`${origin}/products/${encodeURIComponent(handle)}.js?v=${Date.now()}`, currency);
   const url = `${origin}/products/${handle}`;
   // 先用商品說明裡寫的重量；沒寫才用出貨重量（可能含包裝）
+  let page = "";
+  try { page = await getText(url, currency); } catch { /* 略過 */ }
   let weight: number | null = weightFrom(p.description || "");
   let weightNote = weight ? "官網" : "";
-  if (!weight) { try { weight = weightFrom(await getText(url, currency)); if (weight) weightNote = "官網"; } catch { /* 略過 */ } }
+  if (!weight && page) { weight = weightFrom(page); if (weight) weightNote = "官網"; }
+  const size = sizeFrom(p.description || "") || sizeFrom(page);
   if (!weight) for (const v of p.variants || []) if (v.weight) { weight = Math.round(v.weight); weightNote = "出貨重量（含包裝，僅供參考）"; break; }
 
   const items: { char: string; available: boolean; url: string; price: number }[] = [];
@@ -106,7 +125,7 @@ async function shopify(u: URL) {
     title: p.title, name: baseTitle(p.title) || p.title, currency, url,
     price: p.price / 100,
     compare: p.compare_at_price ? p.compare_at_price / 100 : null,
-    weight, weightNote, items,
+    weight, weightNote, size, items,
   };
 }
 

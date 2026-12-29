@@ -193,8 +193,10 @@ dialog h2{margin:0;font-size:20px}
 <div><label for="pc">通路</label><select id="pc"><option value="">全部通路</option></select></div>
 <div><label for="pf">顯示</label><select id="pf"><option value="">全部</option><option value="on">上架中</option><option value="off">未上架</option></select></div>
 <button id="addP" class="p" style="flex:0 0 auto">＋ 新增商品</button>
+<button id="fillSz" type="button" style="flex:0 0 auto">📐 補抓官方尺寸</button>
 </div>
 <p id="pcount" style="font-size:14px;color:var(--mute)"></p>
+<p id="fillMsg" class="cmsg" style="margin:0 0 8px"></p>
 <div id="prows" style="display:grid;gap:8px"></div>
 <div class="set">
 <h2>開單設定</h2>
@@ -413,6 +415,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <div><label for="fTwd">台幣原價（自動進位到 5）</label><input id="fTwd" type="number" inputmode="numeric" min="0"></div>
 <div><label for="fWt">克數（g）</label><input id="fWt" type="number" inputmode="numeric" min="0"></div>
 </div>
+<div><label for="fSize">官方尺寸（公分，長×寬×高；包貨估紙箱用）</label><input id="fSize" placeholder="例如 20×23×8"></div>
 <div class="row">
 <div><label for="fShip">韓端／日端運費</label><input id="fShip" type="number" inputmode="numeric" min="0"></div>
 <div><label for="fFee">代購費</label><input id="fFee" type="number" inputmode="numeric" min="0"></div>
@@ -466,6 +469,8 @@ function olinks(p){const v=p.variantUrls||{},ks=Object.keys(v).filter(k=>/^https
   if(ks.length){const ord=(p.variants||[]).filter(k=>ks.includes(k)).concat(ks.filter(k=>!(p.variants||[]).includes(k)));return `<div class="ols">官網：${ord.map(k=>`<a class="ol" href="${esc(v[k])}" target="_blank" rel="noopener">${esc(k)}</a>`).join('')}</div>`}
   return /^https:\/\//.test(p.url||'')?`<a class="ol" href="${esc(p.url)}" target="_blank" rel="noopener">官網連結 ↗</a>`:''}
 function parseVurl(t){const o={};String(t||'').split(/\n/).forEach(l=>{const m=l.trim().match(/^(\S+?)[\s：:=]+(https:\/\/\S+)$/);if(m)o[m[1]]=m[2]});return o}
+const parseDims=t=>{const n=(String(t||'').match(/\d+(?:\.\d+)?/g)||[]).map(Number).filter(x=>x>0);return n.length>=2&&n.length<=3?n:null};
+const dimTxt=d=>d&&d.length?d.join('×')+' cm':'';
 const vprice=(p,v)=>+(p?.variantPrices?.[v]??p?.price)||0;
 const vtwd=(p,v)=>+(p?.variantTwd?.[v]??p?.twd)||0;
 const lname=l=>products.find(p=>p.id===l.pid)?.name||l.name;
@@ -580,7 +585,7 @@ function renderProdAdmin(){
   $('pc').innerHTML='<option value="">全部通路</option>'+chs.map(c=>`<option${c===pc?' selected':''}>${esc(c)}</option>`).join('');
   $('chList').innerHTML=chs.filter(c=>c!=='未分類').map(c=>`<option value="${esc(c)}">`).join('');
   const list=products.filter(p=>(!q||(p.name||'').toLowerCase().includes(q))&&(!f||(f==='on')===!!p.listed)&&(!pc||(p.channel||'未分類')===pc));
-  $('prows').innerHTML=list.length?list.map(p=>`<div class="pr-row"><div class="th">${img(p)}</div><div><h3>${esc(p.name)}</h3>${olinks(p)}<div class="meta">${p.channel?esc(p.channel)+' · ':''}${money(p.price)}${p.origPrice?' · 原價 '+esc(p.origPrice):''} · ${p.variants?.length?p.variants.length+' 款':'單一款'}${p.weight!=null?` · ${+p.weight}g`:''}${p.shipFee!=null?` · 運費 ${money(p.shipFee)}`:''}${p.fee!=null?` · 代購費 ${money(p.fee)}`:''}${Object.keys(p.variantPrices||{}).length?` · <b>角色價 ${esc(Object.entries(p.variantPrices).map(([k,v])=>k+' '+money(v)).join('、'))}</b>`:''}${p.soldOut?.length?` · <span style="color:var(--acc)">售罄 ${esc(p.soldOut.join('、'))}</span>`:''}</div><span class="tag ${p.listed?'on':''}">${p.listed?'上架中':'未上架'}</span>${stamp(p)}</div>
+  $('prows').innerHTML=list.length?list.map(p=>`<div class="pr-row"><div class="th">${img(p)}</div><div><h3>${esc(p.name)}</h3>${olinks(p)}<div class="meta">${p.channel?esc(p.channel)+' · ':''}${money(p.price)}${p.origPrice?' · 原價 '+esc(p.origPrice):''} · ${p.variants?.length?p.variants.length+' 款':'單一款'}${p.weight!=null?` · ${+p.weight}g`:''}${p.dims?.length?` · 📐 ${esc(dimTxt(p.dims))}`:''}${p.shipFee!=null?` · 運費 ${money(p.shipFee)}`:''}${p.fee!=null?` · 代購費 ${money(p.fee)}`:''}${Object.keys(p.variantPrices||{}).length?` · <b>角色價 ${esc(Object.entries(p.variantPrices).map(([k,v])=>k+' '+money(v)).join('、'))}</b>`:''}${p.soldOut?.length?` · <span style="color:var(--acc)">售罄 ${esc(p.soldOut.join('、'))}</span>`:''}</div><span class="tag ${p.listed?'on':''}">${p.listed?'上架中':'未上架'}</span>${stamp(p)}</div>
 <div style="display:grid;gap:6px;justify-items:end"><label class="sw"><input type="checkbox" data-l="${esc(p.id)}"${p.listed?' checked':''}> 上架</label><button data-ed="${esc(p.id)}" style="min-height:36px">編輯</button></div></div>`).join(''):`<div class="empty">${products.length?'沒有符合的商品':'還沒有商品'}</div>`;
 }
 $('pq').oninput=renderProdAdmin;$('pc').onchange=renderProdAdmin;$('pf').onchange=renderProdAdmin;
@@ -590,7 +595,7 @@ $('addP').onclick=()=>openP(null);
 let pendingPhoto=null,delP=0;
 function openP(p){editP=p;pendingPhoto=null;$('dlgT').textContent=p?'編輯商品':'新增商品';$('fName').value=p?.name||'';$('fCh').value=p?.channel||($('pc').value!=='未分類'?$('pc').value:'');$('fPrice').value=p?.price??'';$('fOrig').value=p?.origPrice||'';$('fVar').value=p?(p.variants||[]).join(','):settings.variants;$('fUrl').value=p?.url||'';$('fTwd').value=p?.twd??'';$('fWt').value=p?.weight??'';$('fShip').value=p?.shipFee??'';$('fFee').value=p?.fee??'';shipAuto=p?.shipFee==null;fCalc();$('fSold').value=(p?.soldOut||[]).join(',');$('fVurl').value=Object.entries(p?.variantUrls||{}).map(([k,u])=>k+' '+u).join('\n');$('fListed').checked=p?!!p.listed:true;$('fPhoto').value='';$('fPhMsg').textContent=p?.photo?'已有照片，選新照片會取代':'';$('fMsg').textContent='';$('fDel').classList.toggle('hide',!p);$('fDel').textContent='刪除這個商品';
   $('cUrl').value=p?.url||'';$('cMsg').textContent='';$('cCur').value=p?.currency&&['KRW','JPY','TWD'].includes(p.currency)?p.currency:'KRW';$('cFx').value=p?.fx??'';$('cRate').value=p?.rate??'';$('fPack').value=p?(p.pack??''):(settings.pack??'');$('cHalf').checked=p?!!p.half:false;
-  twdAuto=!p||p.twd==null;feeAuto=!p||p.fee==null;priceAuto=!p;$('fVpx').value=p?.vpxText||'';fCalc();vpxCalc();
+  twdAuto=!p||p.twd==null;feeAuto=!p||p.fee==null;priceAuto=!p;$('fVpx').value=p?.vpxText||'';$('fSize').value=p?.dims?.length?p.dims.join('×'):'';fCalc();vpxCalc();
   if(!assets){$('fPhoto').disabled=true;$('fPhMsg').textContent='目前無法上傳照片'}else $('fPhoto').disabled=false;
   $('dlg').showModal()}
 let shipAuto=true;
@@ -639,6 +644,7 @@ $('cGo').onclick=async()=>{
     $('cCur').value=d.currency;$('cFx').value=d.price;if(d.rate)$('cRate').value=(+d.rate).toFixed(5);
     $('cHalf').checked=jp;$('fOrig').value=fmt(d.price);
     if(d.weight)$('fWt').value=d.weight;
+    if(d.size?.dims)$('fSize').value=d.size.dims.join('×');
     const its=d.items||[],single=its.length===1&&its[0].char==='單一款';
     $('fVar').value=single?'':its.map(i=>i.char).join(',');
     $('fSold').value=its.filter(i=>!i.available).map(i=>i.char).join(',');
@@ -652,6 +658,7 @@ $('cGo').onclick=async()=>{
     if(d.compare&&d.compare>d.price)m.push(`特價中，原價 ${fmt(d.compare)}`);
     const diff=its.filter(i=>i.price!==d.price);
     if(diff.length)m.push(`⚠️ 這些角色價格不同：${diff.map(i=>i.char+' '+fmt(i.price)).join('、')}（已自動填進「不同價格的角色」，點這些角色時會用各自的售價）`);
+    m.push(d.size?.dims?`尺寸 ${dimTxt(d.size.dims)}（官網）`:'⚠️ 官網沒寫尺寸，請自己填');
     m.push(d.weight?`重量 ${d.weight}g（${d.weightNote||'官網'}）`:'⚠️ 官網沒寫重量，請自己填克數');
     if(d.rate)m.push(`匯率 ${(+d.rate).toFixed(5)}（今天的市場匯率，可以自己改）`);
     $('cMsg').textContent=m.join('\n');
@@ -667,6 +674,7 @@ $('pform').onsubmit=async e=>{e.preventDefault();if(!db)return;
     let photo=editP?.photo||null;
     if(pendingPhoto&&assets){const r=await assets.upload(pendingPhoto);photo=r.id}
     const d={name:$('fName').value.trim(),channel:$('fCh').value.trim(),price:+$('fPrice').value||0,origPrice:$('fOrig').value.trim(),variants:vlist($('fVar').value),soldOut:vlist($('fSold').value),variantUrls:parseVurl($('fVurl').value),twd:numOrNull('fTwd'),weight:numOrNull('fWt'),shipFee:numOrNull('fShip'),fee:numOrNull('fFee'),url:$('fUrl').value.trim(),photo,listed:$('fListed').checked,currency:$('cCur').value,fx:numOrNull('cFx'),rate:numOrNull('cRate'),pack:numOrNull('fPack'),half:$('cHalf').checked,created:editP?.created||Date.now()};
+    {const dm=parseDims($('fSize').value);d.dims=dm;d.size=dm?dimTxt(dm):'';}
     {const V=vpxCalc();d.vpxText=$('fVpx').value.trim();d.variantFx=V.F;d.variantTwd=V.T;d.variantPrices=V.P;}
     if(editP)await db.doc('products/'+editP.id).set(d);else await db.collection('products').add(d);
     $('dlg').close();
@@ -701,7 +709,16 @@ const BDEF={小:{size:'26×15×18',price:4,stock:0},中:{size:'35×25×15',price
 let boxes=JSON.parse(JSON.stringify(BDEF)),tasks=[],vendors=[];
 function oqty(o){return (o.items||[]).reduce((a,l)=>a+(+l.qty||0),0)}
 function owt(o){let w=0,miss=0;(o.items||[]).forEach(l=>{const p=products.find(x=>x.id===l.pid);const g=+p?.weight||0;if(!g)miss++;w+=g*(+l.qty||0)});return{w,miss}}
-function guessBox(o){const q=oqty(o),{w}=owt(o);if(q<=2&&w<=250)return'小';if(q<=6&&w<=900)return'中';return'大'}
+function oldGuess(o){const q=oqty(o),{w}=owt(o);if(q<=2&&w<=250)return'小';if(q<=6&&w<=900)return'中';return'大'}
+const i3=d=>{const s=[...d].sort((a,b)=>b-a);if(s.length===2)s.push(Math.max(3,Math.round(s[1]*0.4)));return s};
+function boxFit(o){/* 依官方尺寸算最小放得下的紙箱：每件要放得進去（可壓 10%），總體積不超過箱子的 90% */
+  const its=[];let miss=0;(o.items||[]).forEach(l=>{const p=products.find(x=>x.id===l.pid);if(p?.dims?.length)for(let i=0;i<(+l.qty||0);i++)its.push(i3(p.dims));else miss++});
+  if(!its.length)return{box:null,miss};
+  const vol=its.reduce((a,d)=>a+d[0]*d[1]*d[2],0);
+  for(const k of BOXES){const bd=(parseDims((boxes[k]||BDEF[k]).size)||[]).sort((a,b)=>b-a);if(bd.length<3)continue;
+    if(its.every(d=>d.every((x,i)=>x*0.9<=bd[i]))&&vol<=bd[0]*bd[1]*bd[2]*0.9)return{box:k,miss,vol};}
+  return{box:'大',miss,vol,over:true}}
+function guessBox(o){const f=boxFit(o);if(!f.box)return oldGuess(o);if(!f.miss)return f.box;const a=oldGuess(o);return BOXES.indexOf(a)>BOXES.indexOf(f.box)?a:f.box}
 const boxOf=o=>BOXES.includes(o.box)?o.box:guessBox(o);
 const todo=()=>orders.filter(o=>o.status==='已付款'&&!o.packed);
 function renderPack(){setTimeout(()=>{try{renderLast()}catch{}});
@@ -719,9 +736,9 @@ function renderPack(){setTimeout(()=>{try{renderLast()}catch{}});
   $('klist').innerHTML=list.length?list.map(o=>{const {w,miss}=owt(o),bx=boxOf(o);
     return `<div class="oc${o.packed?' done':''}"><div class="top"><h3>${esc(o.customer||'（未填名稱）')}</h3><span class="meta">${esc(o.status)}</span></div>
 <div class="meta">下單日期 ${esc(o.date)} · ${oqty(o)} 件${w?` · 約 ${w}g${miss?'（有商品沒填克數）':''}`:''}</div>${stamp(o)}
-<div class="it">${(o.items||[]).map(l=>`<div class="lnx">${esc(lname(l))}${l.variant!=='單一款'?'（'+esc(l.variant)+'）':''}×${+l.qty}${btag(l)}</div>`).join('')}</div>${arrived(o)?'<div class="fin" style="background:var(--sage)">✓ 商品都到貨了，可以包</div>':'<div class="fin">⚠️ 還有商品沒到貨</div>'}
+<div class="it">${(o.items||[]).map(l=>{const p=products.find(x=>x.id===l.pid);return `<div class="lnx">${esc(lname(l))}${l.variant!=='單一款'?'（'+esc(l.variant)+'）':''}×${+l.qty}${p?.dims?.length?` <small>📐${esc(dimTxt(p.dims))}</small>`:''}${btag(l)}</div>`}).join('')}</div>${arrived(o)?'<div class="fin" style="background:var(--sage)">✓ 商品都到貨了，可以包</div>':'<div class="fin">⚠️ 還有商品沒到貨</div>'}
 ${o.note?`<div class="fin">備註：${esc(o.note)}</div>`:''}
-<div class="pk"><label for="kb-${esc(o.id)}" style="color:var(--ink)">紙箱</label><select id="kb-${esc(o.id)}" data-kb="${esc(o.id)}" ${o.packed?'disabled':''}>${BOXES.map(k=>`<option${k===bx?' selected':''}>${k}</option>`).join('')}</select>${BOXES.includes(o.box)?'':'<span class="meta">（系統建議）</span>'}
+<div class="pk"><label for="kb-${esc(o.id)}" style="color:var(--ink)">紙箱</label><select id="kb-${esc(o.id)}" data-kb="${esc(o.id)}" ${o.packed?'disabled':''}>${BOXES.map(k=>`<option${k===bx?' selected':''}>${k}</option>`).join('')}</select>${BOXES.includes(o.box)?'':(()=>{const f=boxFit(o);return `<span class="meta">（${f.box&&!f.miss?(f.over?'⚠️ 依尺寸大箱可能放不下，考慮分箱':'依官方尺寸建議'):f.box?'部分商品沒尺寸，依尺寸＋件數建議':'沒有尺寸資料，依件數和克數建議'}）</span>`})()}
 <label class="sw"><input type="checkbox" data-kp="${esc(o.id)}"${o.packed?' checked':''}> 已包好</label>
 ${o.packed&&o.status==='已付款'?`<button data-ks="${esc(o.id)}" class="p">標記已出貨</button>`:''}</div>
 ${o.packed?`<div class="meta" style="margin-top:4px">${esc(uname(o.packedBy))} 包好${o.packedAt?' · '+new Date(o.packedAt).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):''}</div>`:''}</div>`}).join(''):`<div class="empty">${f==='todo'?'目前沒有要包的貨 🎉':'沒有符合的訂單'}</div>`;
@@ -830,6 +847,19 @@ $('hform').onsubmit=async e=>{e.preventDefault();const no=$('hNo').value.trim();
 $('hDel').onclick=async()=>{if(!editB)return;if(!hDelArm){hDelArm=true;$('hDel').textContent='再按一次確認刪除（商品會變回「還沒下單」）';return}
   try{for(const o of orders){if((o.items||[]).some(l=>l.bid===editB.id))await db.doc('orders/'+o.id).update({items:o.items.map(l=>{if(l.bid!==editB.id)return l;const {bid,...r}=l;return r})})}
     await db.doc('batches/'+editB.id).delete();$('hdlg').close()}catch(err){$('hMsg').textContent='刪除失敗：'+(err?.message||err)}};
+
+/* ---------- 補抓尺寸 ---------- */
+$('fillSz').onclick=async()=>{
+  const todo=products.filter(p=>!p.dims?.length&&/linefriendssquare\.(com|jp)\/products\//.test(p.url||''));
+  if(!todo.length){$('fillMsg').textContent='所有 LINE FRIENDS SQUARE 的商品都有尺寸了（其他網站的請手動填）';return}
+  $('fillSz').disabled=true;let ok=0,no=[];
+  for(let i=0;i<todo.length;i++){const p=todo[i];$('fillMsg').textContent=`抓取中 ${i+1}/${todo.length}：${p.name}…`;
+    try{const {data:d,error}=await SB.functions.invoke('fetch-product',{body:{url:p.url}});if(error||!d?.ok)throw 0;
+      const up={};if(d.size?.dims){up.dims=d.size.dims;up.size=dimTxt(d.size.dims)}if(!p.weight&&d.weight)up.weight=d.weight;
+      if(up.dims){await db.doc('products/'+p.id).update(up);ok++}else no.push(p.name)}catch{no.push(p.name)}}
+  $('fillSz').disabled=false;
+  $('fillMsg').textContent=`完成：${ok} 個補上尺寸${no.length?`\n官網沒寫或抓不到（請手動填）：${no.join('、')}`:''}`;
+};
 
 /* ---------- 待下單 ---------- */
 let wSel=new Set();
