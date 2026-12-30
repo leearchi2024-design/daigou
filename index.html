@@ -277,7 +277,7 @@ dialog h2{margin:0;font-size:20px}
 .bx th,.bx td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
 .bx th{font-weight:500;color:var(--mute);font-size:12px}
 .bx td:first-child{text-align:left;font-weight:700;white-space:nowrap}.bx th{white-space:nowrap}
-.bx input{min-height:38px;padding:6px 2px;text-align:center;width:50px}
+.bx input{min-height:38px;padding:6px 2px;text-align:center;width:44px}.bx th,.bx td{padding:6px 2px!important}
 .bx .need{font-weight:900;color:var(--acc);font-size:16px}
 .pk{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .pk select{width:auto;flex:0 0 auto}
@@ -342,10 +342,10 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <section id="v-pack" class="hide">
 <div class="sum" id="ksum"></div>
 <div class="set" style="margin-top:12px">
-<h2>紙箱：庫存和要訂多少</h2>
-<table class="bx"><thead><tr><th>紙箱</th><th>尺寸 cm</th><th>單價</th><th>庫存</th><th>要用</th><th>要訂</th></tr></thead><tbody id="bxRows"></tbody></table>
-<p style="font-size:13px;color:var(--mute);margin:8px 0">「要用」＝ 待包貨的單需要幾個；「要訂」＝ 要用 − 庫存。勾「已包好」會自動從庫存扣掉一個箱子。</p>
-<div class="row"><button id="bxSave" class="p" style="flex:0 0 auto">儲存紙箱資料</button><span id="bxMsg" style="font-size:14px;color:var(--mute)"></span></div><div id="bxStp"></div>
+<h2>包材庫存</h2>
+<table class="bx"><thead><tr><th>包材</th><th>尺寸／規格</th><th>單價</th><th>庫存</th><th>要用</th><th>要訂</th></tr></thead><tbody id="bxRows"></tbody></table>
+<p style="font-size:13px;color:var(--mute);margin:8px 0">紙箱的「要用」＝ 可以包的客人需要幾個；「要訂」＝ 要用 − 庫存。包好一包會自動扣一個箱子。其他包材（氣泡紙、膠帶…）可以按「＋ 新增包材」，在包材採購記錄後會自動加庫存。</p>
+<div class="row"><button id="bxAddM" type="button" style="flex:0 0 auto">＋ 新增包材</button><button id="bxSave" class="p" style="flex:0 0 auto">儲存包材庫存</button><span id="bxMsg" style="font-size:14px;color:var(--mute)"></span></div><div id="bxStp"></div>
 </div>
 <div class="set" style="margin-top:12px">
 <h2>包材採購</h2>
@@ -879,8 +879,9 @@ function setMe(email){
 
 /* ---------- 包貨 ---------- */
 const BOXES=['小','中','大'];
+const DEF_ITEMS=[{id:'bubble',name:'氣泡紙',size:'',price:0,stock:0},{id:'tape',name:'膠帶',size:'',price:0,stock:0}];
 const BDEF={小:{size:'26×15×18',price:4,stock:0},中:{size:'35×25×15',price:7,stock:0},大:{size:'40×30×20',price:10,stock:0}};
-let boxes=JSON.parse(JSON.stringify(BDEF)),tasks=[],vendors=[];
+let boxes={...JSON.parse(JSON.stringify(BDEF)),items:JSON.parse(JSON.stringify(DEF_ITEMS))},tasks=[],vendors=[];
 function oqty(o){return (o.items||[]).reduce((a,l)=>a+(+l.qty||0),0)}
 function owt(o){let w=0,miss=0;(o.items||[]).forEach(l=>{const p=products.find(x=>x.id===l.pid);const g=+p?.weight||0;if(!g)miss++;w+=g*(+l.qty||0)});return{w,miss}}
 function oldGuess(o){const q=oqty(o),{w}=owt(o);if(q<=2&&w<=250)return'小';if(q<=6&&w<=900)return'中';return'大'}
@@ -907,7 +908,8 @@ function renderPack(){setTimeout(()=>{try{renderLast()}catch{}});
   const packs=new Set();cs.forEach(c=>c.packed.forEach(r=>packs.add(r.pk.id)));
   let cost=0;
   $('bxRows').innerHTML=BOXES.map(k=>{const b=boxes[k]||BDEF[k],buy=Math.max(need[k]-(+b.stock||0),0);cost+=buy*(+b.price||0);
-    return `<tr><td>${k}箱</td><td><input data-bk="${k}" data-f="size" value="${esc(b.size)}" style="width:86px;font-size:14px" aria-label="${k}箱尺寸"></td><td><input data-bk="${k}" data-f="price" type="number" inputmode="numeric" value="${esc(b.price)}" aria-label="${k}箱單價"></td><td><input data-bk="${k}" data-f="stock" type="number" inputmode="numeric" value="${esc(b.stock)}" aria-label="${k}箱庫存"></td><td>${need[k]}</td><td class="need">${buy}</td></tr>`}).join('');
+    return `<tr><td>${k}箱</td><td><input data-bk="${k}" data-f="size" value="${esc(b.size)}" style="width:78px;font-size:13px" aria-label="${k}箱尺寸"></td><td><input data-bk="${k}" data-f="price" type="number" inputmode="numeric" value="${esc(b.price)}" aria-label="${k}箱單價"></td><td><input data-bk="${k}" data-f="stock" type="number" inputmode="numeric" value="${esc(b.stock)}" aria-label="${k}箱庫存"></td><td>${need[k]}</td><td class="need">${buy}</td></tr>`}).join('');
+  $('bxRows').innerHTML+=(boxes.items||[]).map((it,ix)=>`<tr><td><input data-ix="${ix}" data-f="name" value="${esc(it.name)}" style="width:70px;font-weight:700;text-align:left" aria-label="包材名稱"></td><td><input data-ix="${ix}" data-f="size" value="${esc(it.size||'')}" style="width:86px;font-size:14px" placeholder="規格" aria-label="${esc(it.name)}規格"></td><td><input data-ix="${ix}" data-f="price" type="number" inputmode="numeric" value="${esc(it.price??'')}" aria-label="${esc(it.name)}單價"></td><td><input data-ix="${ix}" data-f="stock" type="number" inputmode="numeric" value="${esc(it.stock??'')}" aria-label="${esc(it.name)}庫存"></td><td colspan="2">${me.role==='admin'?`<button type="button" data-rmix="${ix}" style="min-height:30px;padding:0 8px;font-size:12px;background:transparent;color:var(--acc)">${delArm==='ix'+ix?'確認刪除？':'刪除'}</button>`:''}</td></tr>`).join('');
   const buyN=BOXES.reduce((a,k)=>a+Math.max(need[k]-(+(boxes[k]||BDEF[k]).stock||0),0),0);
   $('bxStp').innerHTML=stamp(boxes._meta);
   $('ksum').innerHTML=`<div>可以包的客人<b style="color:var(--acc)">${todoC.length} 位</b></div><div>已到貨待包<b>${todoC.reduce((a,c)=>a+c.ready.reduce((x,r)=>x+(+r.l.qty||0),0),0)} 件</b></div><div>已包好、待寄出<b>${packs.size} 包</b></div><div>紙箱要訂購<b style="color:var(--acc)">${buyN} 個 · ${money(cost)}</b></div>`;
@@ -927,6 +929,12 @@ ${[...pg.values()].map(g=>`<div class="fin" style="background:var(--sage)">📦 
 <div class="pk"><button data-kship="${esc(g.pk.id)}" class="p">標記已寄出</button><button data-kun="${esc(g.pk.id)}" style="background:transparent;color:var(--acc)">取消包好</button></div></div>`).join('')}</div>`}).join(''):`<div class="empty">${f==='todo'?'目前沒有到貨可以包的商品 🎉（商品單在「集運」改成「已到貨」後就會出現在這裡）':'沒有符合的客人'}</div>`;
 }
 $('kf').onchange=renderPack;$('kq').oninput=renderPack;
+$('bxAddM').onclick=()=>{const n=prompt('新增包材名稱（例如：緩衝袋、貼紙、填充紙）');if(!n||!n.trim())return;
+  boxes.items=[...(boxes.items||[]),{id:'m'+Date.now().toString(36),name:n.trim(),size:'',price:0,stock:0}];renderPack();renderKp();$('bxMsg').textContent='填好規格、單價、庫存後按「儲存包材庫存」'};
+$('bxRows').addEventListener('click',async e=>{const b=e.target.closest('button[data-rmix]');if(!b)return;const ix=+b.dataset.rmix;
+  if(delArm!=='ix'+ix){delArm='ix'+ix;renderPack();setTimeout(()=>{delArm=null;renderPack()},3000);return}delArm=null;
+  const nb=JSON.parse(JSON.stringify({...BDEF,...boxes,_meta:undefined}));nb.items=(nb.items||[]).filter((_,j)=>j!==ix);try{await db.doc('boxes/main').set(nb);boxes={...boxes,items:nb.items}}catch(err){alert('刪除失敗：'+(err?.message||err))}renderPack();renderKp()});
+async function bumpItem(id,d){const b=JSON.parse(JSON.stringify({...BDEF,...boxes,_meta:undefined}));b.items=(b.items||[]).map(x=>x.id===id?{...x,stock:Math.max((+x.stock||0)+d,0)}:x);boxes={...boxes,items:b.items};await db.doc('boxes/main').set(b)}
 async function bumpStock(k,d){const b={...BDEF,...boxes,_meta:undefined};b[k]={...b[k],stock:Math.max((+b[k].stock||0)+d,0)};boxes=b;await db.doc('boxes/main').set(b)}
 async function setLines(rows,fn){/* rows: {o,i}；fn(line)->new line；同時更新訂單的 packed / 已出貨 */
   const by=new Map();rows.forEach(r=>{if(!by.has(r.o.id))by.set(r.o.id,new Set());by.get(r.o.id).add(r.i)});
@@ -945,7 +953,9 @@ $('klist').onclick=async e=>{const b=e.target.closest('button');if(!b||!db)retur
       else{const bx=rows[0].pk.box;await setLines(rows,l=>{const {pk,...x}=l;return x});if(bx)await bumpStock(bx,+1)}}
   }catch(err){alert('儲存失敗：'+(err?.message||err));renderPack()}};
 $('bxSave').onclick=async()=>{if(!db)return;const b=JSON.parse(JSON.stringify({...BDEF,...boxes,_meta:undefined}));
-  document.querySelectorAll('#bxRows input').forEach(i=>{const k=i.dataset.bk,f=i.dataset.f;b[k][f]=f==='size'?i.value.trim():(+i.value||0)});
+  b.items=JSON.parse(JSON.stringify(boxes.items||[]));
+  document.querySelectorAll('#bxRows input').forEach(i=>{const f=i.dataset.f,v=['size','name'].includes(f)?i.value.trim():(+i.value||0);if(i.dataset.bk)b[i.dataset.bk][f]=v;else if(i.dataset.ix!=null&&b.items[+i.dataset.ix])b.items[+i.dataset.ix][f]=v});
+  b.items=b.items.filter(x=>x.name);
   $('bxMsg').textContent='儲存中…';try{await db.doc('boxes/main').set(b);boxes=b;$('bxMsg').textContent='已儲存'}catch(err){$('bxMsg').textContent='儲存失敗：'+(err?.message||err)}
   setTimeout(()=>$('bxMsg').textContent='',2500)};
 
@@ -1008,8 +1018,8 @@ ${b.twd?(()=>{const e=bEst(b.id),sym=b.cur==='JPY'?'¥':'₩';return `<div class
 }
 $('hf').onchange=renderShip;
 /* ---------- 包材採購（包貨頁） ---------- */
-function kpChipsR(){const cur=$('kpItem').value;$('kpChips').innerHTML=[...$('kpItem').options].map(o=>{const box=BOXES.includes(o.value);
-  return `<button type="button" class="chip" data-kpi="${esc(o.value)}" aria-pressed="${o.value===cur}">${box?o.value+'箱':esc(o.textContent.replace('（自己填）',''))}${box?` <small style="color:var(--mute);font-weight:400;font-size:11px">(${esc((boxes[o.value]||BDEF[o.value]).size)})</small>`:''}</button>`}).join('')}
+function kpChipsR(){const cur0=$('kpItem').value;$('kpItem').innerHTML=BOXES.map(k=>`<option value="${k}">${k}箱</option>`).join('')+(boxes.items||[]).map(x=>`<option value="i:${esc(x.id)}">${esc(x.name)}</option>`).join('')+'<option value="其他">其他（自己填）</option>';if([...$('kpItem').options].some(o=>o.value===cur0))$('kpItem').value=cur0;const cur=$('kpItem').value;$('kpChips').innerHTML=[...$('kpItem').options].map(o=>{const box=BOXES.includes(o.value);
+  return `<button type="button" class="chip" data-kpi="${esc(o.value)}" aria-pressed="${o.value===cur}">${box?o.value+'箱':esc(o.textContent.replace('（自己填）',''))}${box?` <small style="color:var(--mute);font-weight:400;font-size:11px">(${esc((boxes[o.value]||BDEF[o.value]).size)})</small>`:(()=>{const it=kpIt(o.value);return it?.size?` <small style="color:var(--mute);font-weight:400;font-size:11px">(${esc(it.size)})</small>`:''})()}</button>`}).join('')}
 $('kpChips').onclick=e=>{const b=e.target.closest('button[data-kpi]');if(!b)return;$('kpItem').value=b.dataset.kpi;$('kpItem').dispatchEvent(new Event('change'));kpChipsR()};
 function renderKp(){const F=fund();kpChipsR();
   $('kFund').innerHTML=`<div>包材運費經費<b>${money(F.inc)}</b></div><div>已支出<b>${money(F.out)}</b></div><div>剩餘資金<b style="color:${F.bal<0?'#b4534d':'var(--acc)'}">${money(F.bal)}</b></div><div>包材採購合計<b>${money(F.other)}</b></div>`;
@@ -1018,19 +1028,20 @@ function renderKp(){const F=fund();kpChipsR();
     return `<div><span>${esc(x.date)} ${esc(x.item).replace(/（([^）]*)）/,'<small style="color:var(--mute);font-size:11px">($1)</small>')}${x.qty?' ×'+(+x.qty):''}<br><small style="color:var(--mute)">${[v?.name,uname(x._by||x.by)].filter(Boolean).map(esc).join(' · ')}</small></span><span>${money(x.amt)}${me.role==='admin'?`<button data-gx="${esc(x.id)}">${delArm===x.id?'確認刪除？':'刪除'}</button>`:''}</span></div>`}).join('')||'<div><span style="color:var(--mute)">還沒有採購紀錄</span></div>'}
 $('kpDate').value=iso();
 const kpBox=()=>BOXES.includes($('kpItem').value);
+const kpIt=v=>String(v||'').startsWith('i:')?(boxes.items||[]).find(x=>x.id===v.slice(2)):null;
 $('kpItem').onchange=()=>{$('kpNameW').classList.toggle('hide',$('kpItem').value!=='其他');kpSug()};
-function kpSug(){if(kpBox()&&!$('kpAmt').dataset.touched){const b=boxes[$('kpItem').value]||BDEF[$('kpItem').value];$('kpAmt').value=(+b.price||0)*(+$('kpQty').value||0)||''}}
+function kpSug(){if($('kpAmt').dataset.touched)return;const v=$('kpItem').value,b=kpBox()?(boxes[v]||BDEF[v]):kpIt(v);if(b)$('kpAmt').value=(+b.price||0)*(+$('kpQty').value||0)||''}
 $('kpQty').addEventListener('input',kpSug);$('kpAmt').addEventListener('input',()=>{$('kpAmt').dataset.touched=$('kpAmt').value?'1':''});
 $('kpAdd').onclick=async()=>{const k=$('kpItem').value,box=kpBox(),qty=Math.floor(+$('kpQty').value)||0,amt=+$('kpAmt').value||0;
-  const item=box?`${k}箱（${(boxes[k]||BDEF[k]).size}）`:k==='其他'?$('kpName').value.trim():k;
+  const it=kpIt(k);const item=box?`${k}箱（${(boxes[k]||BDEF[k]).size}）`:it?it.name+(it.size?`（${it.size}）`:''):k==='其他'?$('kpName').value.trim():k;
   if(!item||!amt){$('kpMsg').textContent='請填項目和金額';return}if(box&&!qty){$('kpMsg').textContent='紙箱要填數量';return}
   $('kpAdd').disabled=true;
-  try{await db.collection('fund').add({item,qty:qty||null,amt,box:box?k:null,ven:$('kpVen').value||null,date:$('kpDate').value||iso(),by:me.email,created:Date.now()});
-    if(box)await bumpStock(k,qty);
-    $('kpQty').value=1;$('kpAmt').value='';$('kpAmt').dataset.touched='';$('kpName').value='';kpSug();$('kpMsg').textContent=box?`已記下，${k}箱庫存 +${qty}`:'已記下'}catch(err){$('kpMsg').textContent='儲存失敗：'+(err?.message||err)}
+  try{await db.collection('fund').add({item,qty:qty||null,amt,box:box?k:null,mat:it?it.id:null,ven:$('kpVen').value||null,date:$('kpDate').value||iso(),by:me.email,created:Date.now()});
+    if(box)await bumpStock(k,qty);if(it&&qty)await bumpItem(it.id,qty);
+    $('kpQty').value=1;$('kpAmt').value='';$('kpAmt').dataset.touched='';$('kpName').value='';kpSug();$('kpMsg').textContent=box?`已記下，${k}箱庫存 +${qty}`:it&&qty?`已記下，${it.name}庫存 +${qty}`:'已記下'}catch(err){$('kpMsg').textContent='儲存失敗：'+(err?.message||err)}
   $('kpAdd').disabled=false;setTimeout(()=>$('kpMsg').textContent='',3000)};
 $('kpList').onclick=async e=>{const b=e.target.closest('button[data-gx]');if(!b)return;
-  if(delArm===b.dataset.gx){const x=fundItems.find(y=>y.id===b.dataset.gx);try{await db.doc('fund/'+b.dataset.gx).delete();if(x?.box&&x.qty)await bumpStock(x.box,-x.qty)}catch{}delArm=null}else{delArm=b.dataset.gx;setTimeout(()=>{delArm=null;renderKp()},3000)}renderKp()};
+  if(delArm===b.dataset.gx){const x=fundItems.find(y=>y.id===b.dataset.gx);try{await db.doc('fund/'+b.dataset.gx).delete();if(x?.box&&x.qty)await bumpStock(x.box,-x.qty);if(x?.mat&&x.qty)await bumpItem(x.mat,-x.qty)}catch{}delArm=null}else{delArm=b.dataset.gx;setTimeout(()=>{delArm=null;renderKp()},3000)}renderKp()};
 $('sList').onchange=e=>$('hList').onchange(e);$('sList').onclick=e=>$('hList').onclick(e);
 $('hList').onchange=async e=>{const s=e.target.closest('select[data-hs]');if(!s)return;const b=bById(s.dataset.hs);
   try{await db.doc('batches/'+b.id).update({status:s.value,stAt:{...(b.stAt||{}),[s.value]:Date.now()}})}catch(err){alert('儲存失敗：'+(err?.message||err));renderShip()}};
@@ -1413,7 +1424,7 @@ function startData(){
     renderProducts();renderProdAdmin();renderCart();renderOrders();renderPack();if(typeof renderWait==='function')try{renderWait()}catch{};status();if(loaded.p&&loaded.o)clearTimeout(timer)},e=>{$('status').textContent='商品讀取失敗'});
   db.collection('orders').onSnapshot(s=>{const all=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));orders=all.filter(o=>!o.internal);intOrders=all.filter(o=>o.internal);if($('hdlg').open)setTimeout(()=>{try{hRender()}catch{}});if(!s.metadata.fromCache)loaded.o=1;renderOrders();renderPack();renderShip();renderWait();try{renderVendors();renderProdAdmin()}catch{};status();if(loaded.p&&loaded.o)clearTimeout(timer)},e=>{$('status').textContent='訂單讀取失敗'});
   db.doc('settings/main').onSnapshot(s=>{if(s.exists)settings={...DEF,...s.data()};if(!s.metadata.fromCache)loaded.s=1;fillSettings();renderCart();status()},()=>{loaded.s=1;status()});
-  db.doc('boxes/main').onSnapshot(s=>{const d=s.exists?s.data():{};boxes={_meta:{_at:d._at,_by:d._by}};BOXES.forEach(k=>boxes[k]={...BDEF[k],...(d[k]||{})});renderPack();renderShip()});
+  db.doc('boxes/main').onSnapshot(s=>{const d=s.exists?s.data():{};boxes={_meta:{_at:d._at,_by:d._by},items:Array.isArray(d.items)?d.items:JSON.parse(JSON.stringify(DEF_ITEMS))};BOXES.forEach(k=>boxes[k]={...BDEF[k],...(d[k]||{})});renderPack();renderShip()});
   db.collection('batches').onSnapshot(s=>{batches=s.docs.map(d=>({id:d.id,...d.data()}));renderShip();renderOrders();renderPack();renderWait();try{renderProdAdmin()}catch{}});
   db.collection('ships').onSnapshot(s=>{ships=s.docs.map(d=>({id:d.id,...d.data()}));renderShips();renderShip()});
   db.collection('fund').onSnapshot(s=>{fundItems=s.docs.map(d=>({id:d.id,...d.data()}));renderShip()});
