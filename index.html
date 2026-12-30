@@ -823,7 +823,7 @@ $('cGo').onclick=async()=>{
     if(error)throw error;if(!d||!d.ok)throw new Error(d?.error||'沒有回應');
     const jp=d.currency==='JPY',sym=jp?'¥':'₩',fmt=n=>sym+Number(n).toLocaleString('en-US');
     if(!$('fName').value.trim())$('fName').value=d.name||d.title||'';
-    $('fCh').value=jp?'LINE FRIENDS SQUARE JP':'LINE FRIENDS SQUARE';
+    $('fCh').value=/ipipop\.com/.test(d.url)?'ipipop':/monopoly\.co\.kr/.test(d.url)?'monopoly':jp?'LINE FRIENDS SQUARE JP':'LINE FRIENDS SQUARE';
     $('cCur').value=d.currency;$('cFx').value=d.price;if(d.rate)$('cRate').value=(+d.rate).toFixed(5);
     $('cHalf').checked=jp;$('fOrig').value=fmt(d.price);
     if(d.weight)$('fWt').value=d.weight;
@@ -1268,10 +1268,10 @@ $('xlAll').onclick=async()=>{const btn=$('xlAll');btn.disabled=true;$('xlMsg').t
 
 /* ---------- 庫存確認：已上架商品的官網有沒有貨 ---------- */
 $('chkStk').onclick=async()=>{
-  const all=products.filter(p=>p.listed&&pkind(p)!=='stock'),todo=all.filter(p=>/linefriendssquare\.(com|jp)\/products\//.test(p.url||'')),skip=all.filter(p=>!todo.includes(p));
-  if(!todo.length){$('fillMsg').textContent='沒有可以自動確認的上架商品（只支援 LINE FRIENDS SQUARE 韓國／日本官網）';return}
+  const all=products.filter(p=>p.listed&&pkind(p)!=='stock'),todo=all.filter(p=>/linefriendssquare\.(com|jp)\/products\/|(ipipop\.com|monopoly\.co\.kr)\/product\/(?!search)/.test(p.url||'')||Object.values(p.variantUrls||{}).some(x=>/(ipipop\.com|monopoly\.co\.kr)\/product\/(?!search)/.test(x))),skip=all.filter(p=>!todo.includes(p));
+  if(!todo.length){$('fillMsg').textContent='沒有可以自動確認的上架商品（支援 LINE FRIENDS SQUARE 韓國／日本、ipipop、monopoly）';return}
   $('chkStk').disabled=true;let done=0;const out=[],back=[],fail=[];
-  const one=async p=>{try{const {data:d,error}=await SB.functions.invoke('fetch-product',{body:{url:p.url}});if(error||!d?.ok)throw 0;
+  const one=async p=>{try{const link=/\/product\/search|\/product\/?$/.test(p.url||'')?Object.values(p.variantUrls||{}).find(x=>/\/product\/(?!search)/.test(x)):p.url;const {data:d,error}=await SB.functions.invoke('fetch-product',{body:{url:link}});if(error||!d?.ok)throw 0;
       const vs=p.variants?.length?p.variants:['單一款'],its=d.items||[],single=its.length===1&&its[0].char==='單一款';
       const old=new Set(p.soldOut||[]),now=new Set(old);
       vs.forEach(v=>{const it=single?its[0]:its.find(i=>i.char===v);if(!it)return;it.available?now.delete(v):now.add(v)});

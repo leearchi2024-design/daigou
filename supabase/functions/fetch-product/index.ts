@@ -129,6 +129,75 @@ async function shopify(u: URL) {
   };
 }
 
+// ---- Cafe24 商店（ipipop、monopoly）：每個角色是分開的商品頁，用站內搜尋找同款其他角色 ----
+const KO: Record<string, string> = { "코야": "KOYA", "알제이": "RJ", "슈키": "SHOOKY", "망": "MANG", "치미": "CHIMMY", "타타": "TATA", "쿠키": "COOKY" };
+function cafeChar(t: string): string | null {
+  const c = charOf(t);
+  if (c) return c;
+  for (const [k, v] of Object.entries(KO)) if (new RegExp("[-\\s(（]" + k + "[\\s)）]*$").test(t)) return v;
+  return null;
+}
+function cafeBase(t: string): string {
+  let s = (t || "").replace(/\s*-\s*ipipop\s*$/i, "").replace(/\s*-\s*monopoly.*$/i, "");
+  s = s.replace(new RegExp("\\s*[-–]?\\s*(" + Object.keys(KO).join("|") + ")?\\s*[(（]?\\s*(" + CH.join("|") + ")\\s*[)）]?\\s*$", "i"), "");
+  s = s.replace(new RegExp("\\s*[-–]\\s*(" + Object.keys(KO).join("|") + ")\\s*$"), "");
+  return s.replace(/\s+/g, " ").trim();
+}
+const unent = (s: string) => (s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+async function cafeText(u: string) {
+  const r = await fetch(u, { headers: { "User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9" } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return await r.text();
+}
+function cafePrice(html: string): number | null {
+  const m = html.match(/property="product:sale_price:amount"\s+content="([\d.]+)"/) || html.match(/property="product:price:amount"\s+content="([\d.]+)"/)
+    || html.match(/product_price\s*=\s*['"]?([\d.]+)/) || html.replace(/<[^>]+>/g, " ").match(/판매가[\s\S]{0,80}?([\d,]+)\s*원/);
+  return m ? Math.round(parseFloat(m[1].replace(/,/g, ""))) : null;
+}
+async function cafe24(u: URL) {
+  const origin = u.origin;
+  const page = await cafeText(u.href);
+  const og = page.match(/property="og:title"\s+content="([^"]*)"/);
+  const tt = page.match(/<title>([^<]*)<\/title>/);
+  const title = unent(og ? og[1] : tt ? tt[1] : "").replace(/\s*-\s*(ipipop|monopoly)[^-]*$/i, "");
+  if (!title) throw new Error("讀不到商品名稱");
+  const price = cafePrice(page);
+  if (!price) throw new Error("讀不到價格");
+  const base = cafeBase(title), c0 = cafeChar(title);
+  const noM = u.pathname.match(/\/(\d+)\/?(category|$)/) || u.search.match(/product_no=(\d+)/);
+  const myNo = noM ? noM[1] : "";
+  const items: { char: string; available: boolean; url: string; price: number }[] = [];
+  // 站內搜尋同款（去掉 BT21 和角色名）
+  const kw = base.replace(/^BT21\s*/i, "").trim() || base;
+  const tries = [kw, kw.split(" ").sort((a, b) => b.length - a.length)[0]];
+  for (const k of tries) {
+    if (!k) continue;
+    let sh = "";
+    try { sh = await cafeText(`${origin}/product/search.html?keyword=${encodeURIComponent(k)}`); } catch { continue; }
+    const chunks = sh.split(/id="anchorBoxId_/).slice(1);
+    for (const ch of chunks) {
+      const no = (ch.match(/^(\d+)/) || [])[1] || "";
+      const href = (ch.match(/href="(\/product\/[^"]+)"/) || [])[1];
+      const name = unent((ch.match(/alt="([^"]+)"/) || [])[1] || (ch.match(/<a[^>]*\/product\/[^>]*>\s*(?:<[^>]+>\s*)*([^<]{3,})</) || [])[1] || "");
+      if (!href || !name || cafeBase(name) !== base) continue;
+      const c = cafeChar(name) || "單一款";
+      if (items.some((i) => i.char === c)) continue;
+      const pm = ch.replace(/<[^>]+>/g, " ").match(/([\d,]{3,})\s*원/);
+      const sold = /품절|sold\s*out|soldout|icon_sold/i.test(ch);
+      items.push({ char: c, available: !sold, url: origin + href, price: pm ? parseInt(pm[1].replace(/,/g, ""), 10) : price });
+      if (no && no === myNo) items[items.length - 1].url = u.href;
+    }
+    if (items.length) break;
+  }
+  if (!items.length || !items.some((i) => i.char === (c0 || "單一款"))) {
+    const sold = /class="[^"]*\bsoldout\b[^"]*"(?![^>]*displaynone)|>\s*품절\s*</.test(page) && !/BUY IT NOW|구매하기|바로구매/.test(page.replace(/displaynone[^>]*>[^<]*/g, ""));
+    items.unshift({ char: c0 || "單一款", available: !sold, url: u.href, price });
+  }
+  items.sort((a, b) => (CH.indexOf(a.char) + 99) % 99 - (CH.indexOf(b.char) + 99) % 99);
+  const weight = weightFrom(page), size = sizeFrom(page);
+  return { title, name: base || title, currency: "KRW", url: u.href, price, compare: null, weight, weightNote: weight ? "官網" : "", size, items };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -138,10 +207,12 @@ Deno.serve(async (req) => {
     if (!/^https:\/\//.test(link)) return json({ ok: false, error: "請貼 https:// 開頭的網址" }, 400);
     const u = new URL(link.trim());
     const host = u.hostname.replace(/^www\./, "").replace(/^m\./, "");
-    if (!/linefriendssquare\.(com|jp)$/.test(host)) {
-      return json({ ok: false, error: "目前只支援 LINE FRIENDS SQUARE 韓國和日本官網，其他網站請手動填" });
-    }
-    const d = await shopify(u);
+    let d;
+    if (/linefriendssquare\.(com|jp)$/.test(host)) d = await shopify(u);
+    else if (/(^|\.)(ipipop\.com|monopoly\.co\.kr)$/.test(host)) {
+      if (!/\/product\//.test(u.pathname)) return json({ ok: false, error: "請貼商品頁的網址（網址裡要有 /product/）" });
+      d = await cafe24(u);
+    } else return json({ ok: false, error: "目前支援 LINE FRIENDS SQUARE（韓國、日本）、ipipop、monopoly，其他網站請手動填" });
     const rate = await rateTWD(d.currency);
     return json({ ok: true, ...d, rate });
   } catch (e) {
