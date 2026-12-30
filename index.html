@@ -105,6 +105,7 @@ pre.mx{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:12px
 .empty{color:var(--mute);padding:24px;text-align:center;background:var(--card);border-radius:16px;border:1px dashed var(--line)}
 .edit-note{background:var(--acc2);color:#2a1d18;border-radius:12px;padding:8px 12px;font-size:14px;display:flex;gap:8px;align-items:center;justify-content:space-between}
 .edit-note button{min-height:36px;background:#fff}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .err{border-color:#c0392b!important;box-shadow:0 0 0 3px #c0392b33!important}
 .errt{color:#c0392b;font-size:13px;font-weight:700;margin:4px 0 0}
 .pretag{display:inline-block;background:#6b5ca5;color:#fff;border-radius:99px;font-size:11px;padding:1px 8px;font-weight:700;vertical-align:2px}
@@ -1182,7 +1183,7 @@ function renderWait(){
 <div class="vs">${[...G.vs.entries()].map(([v,arr])=>{const q=arr.reduce((a,r)=>a+(+r.l.qty||0),0),all=arr.every(r=>wSel.has(r.k)),u=vu[v];const sold=(p.soldOut||[]).includes(v);
   return `<div class="wv"><div class="hd"><label class="sw"><input type="checkbox" data-wg="${esc(arr.map(r=>r.k).join(','))}"${all?' checked':''}> <b>${esc(v)}</b></label>${sold?'<span class="so">官網售罄</span>':''}${/^https:\/\//.test(u||'')?`<a class="ol" href="${esc(u)}" target="_blank" rel="noopener">官網 ↗</a>`:''}<span class="q">×${q}</span></div><button type="button" data-ws="${esc((G.p?.id||'')+'|'+v)}" style="min-height:30px;padding:0 10px;font-size:12px;margin-top:4px">＋ 多買的放庫存</button>
 <div class="cs">${arr.map(r=>r.o.internal?`<b style="color:#3f7d4e">📦 庫存進貨 ×${+r.l.qty}</b> <button type="button" data-wx="${esc(r.k)}" style="min-height:26px;padding:0 8px;font-size:11px;background:transparent;color:var(--acc)">取消</button>`:`${esc(r.o.customer||'（未填名稱）')} ×${+r.l.qty}${r.paid?'':'（未付款）'}`).join('、')}</div></div>`}).join('')}</div></div>`}).join(''):`<div class="empty">${orders.length?'所有商品都已經放進商品單了 🎉':'還沒有訂單'}</div>`;
-  let n=0;rs.forEach(r=>{if(wSel.has(r.k))n+=+r.l.qty||0});$('wCnt').textContent=`已勾 ${n} 件`;$('wGo').disabled=!n;
+  let n=0;rs.forEach(r=>{if(wSel.has(r.k))n+=+r.l.qty||0});$('wCnt').textContent=`已勾 ${n} 件`;
 }
 $('wf').onchange=renderWait;$('wq').oninput=renderWait;$('wCh').onchange=renderWait;
 $('wList').addEventListener('click',async e=>{const b=e.target.closest('button[data-wx]');if(!b)return;e.stopPropagation();
@@ -1207,7 +1208,7 @@ $('wList').onclick=async e=>{const b=e.target.closest('button[data-ws]');if(!b)r
   try{await addStockBuy(p,v,n);
     $('wMsg').textContent=`✓ 已把 ${n} 個「${p.name}${v!=='單一款'?'（'+v+'）':''}」放進庫存。它會留在待下單清單，跟客人的商品一起勾進商品單，就能知道花多少錢、在哪裡。`;setTimeout(()=>$('wMsg').textContent='',6000)}catch(err){alert('儲存失敗：'+(err?.message||err))}};
 $('wList').onchange=e=>{const t=e.target.closest('input[data-wg]');if(!t)return;t.dataset.wg.split(',').forEach(k=>t.checked?wSel.add(k):wSel.delete(k));renderWait()};
-$('wGo').onclick=()=>{if(!wSel.size)return;const chs=new Set(wLines().filter(r=>wSel.has(r.k)).map(r=>r.c));openB(null,[...wSel]);if(chs.size===1){const c=[...chs][0];if(c!=='未分類')$('hCh').value=c}};
+$('wGo').onclick=()=>{const chs=new Set(wLines().filter(r=>wSel.has(r.k)).map(r=>r.c));openB(null,[...wSel]);if(chs.size===1){const c=[...chs][0];if(c!=='未分類')$('hCh').value=c}};
 $('hdlg').addEventListener('close',()=>{wSel=new Set();renderWait()});
 
 /* ---------- 工作 ---------- */
@@ -1368,6 +1369,8 @@ $('logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
 })();
 }
 {const h=window.claude?.hot;h?.ready?h.ready(boot):boot(h?.data);}
+/* 數字欄位：滑鼠滾輪不會改到數字 */
+document.addEventListener('wheel',e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='number'&&document.activeElement===t)t.blur()},{passive:true});
 </script>
 </body>
 </html>
