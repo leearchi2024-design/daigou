@@ -277,7 +277,7 @@ dialog h2{margin:0;font-size:20px}
 .bx{width:100%;border-collapse:collapse;font-size:14px}
 .bx th,.bx td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
 .bx th{font-weight:500;color:var(--mute);font-size:12px}
-.bx td:first-child{text-align:left;font-weight:700;white-space:nowrap}.bx th{white-space:nowrap}
+.bx td:first-child{text-align:left;font-weight:700;white-space:nowrap}.bx td{font-size:14px}.bx th{white-space:nowrap}
 .bx input{min-height:38px;padding:6px 2px;text-align:center;width:44px}.bx th,.bx td{padding:6px 2px!important}
 .bx .need{font-weight:900;color:var(--acc);font-size:16px}
 .pk{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
@@ -353,8 +353,8 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <div class="set" style="margin-top:12px">
 <h2>包材庫存</h2>
 <table class="bx"><thead><tr><th>包材</th><th>尺寸／規格</th><th>單價</th><th>庫存</th><th>要用</th><th>要訂</th></tr></thead><tbody id="bxRows"></tbody></table>
-<p style="font-size:13px;color:var(--mute);margin:8px 0">紙箱的「要用」＝ 可以包的客人需要幾個；「要訂」＝ 要用 − 庫存。包好一包會自動扣一個箱子。其他包材（氣泡紙、膠帶…）可以按「＋ 新增包材」，在包材採購記錄後會自動加庫存。</p>
-<div class="row"><button id="bxAddM" type="button" style="flex:0 0 auto">＋ 新增包材</button><button id="bxSave" class="p" style="flex:0 0 auto">儲存包材庫存</button><span id="bxMsg" style="font-size:14px;color:var(--mute)"></span></div><div id="bxStp"></div>
+<p style="font-size:13px;color:var(--mute);margin:8px 0">紙箱的「要用」＝ 可以包的客人需要幾個；「要訂」＝ 要用 − 庫存。包好一包會自動扣一個箱子。要改數量或新增包材，按「✏️ 調整庫存」。包材採購記錄後會自動加庫存。</p>
+<div class="row"><button id="bxEdit" type="button" style="flex:0 0 auto">✏️ 調整庫存</button><button id="bxAddM" type="button" class="hide" style="flex:0 0 auto">＋ 新增包材</button><button id="bxSave" class="p hide" style="flex:0 0 auto">儲存包材庫存</button><button id="bxCancel" type="button" class="hide" style="flex:0 0 auto">取消</button><span id="bxMsg" style="font-size:14px;color:var(--mute)"></span></div><div id="bxStp"></div>
 </div>
 <div class="set" style="margin-top:12px">
 <h2>包材採購</h2>
@@ -921,6 +921,10 @@ function renderPack(){setTimeout(()=>{try{renderLast()}catch{}});
   $('bxRows').innerHTML=BOXES.map(k=>{const b=boxes[k]||BDEF[k],buy=Math.max(need[k]-(+b.stock||0),0);cost+=buy*(+b.price||0);
     return `<tr><td>${k}箱</td><td><input data-bk="${k}" data-f="size" value="${esc(b.size)}" style="width:78px;font-size:13px" aria-label="${k}箱尺寸"></td><td><input data-bk="${k}" data-f="price" type="number" inputmode="numeric" value="${esc(b.price)}" aria-label="${k}箱單價"></td><td><input data-bk="${k}" data-f="stock" type="number" inputmode="numeric" value="${esc(b.stock)}" aria-label="${k}箱庫存"></td><td>${need[k]}</td><td class="need">${buy}</td></tr>`}).join('');
   $('bxRows').innerHTML+=(boxes.items||[]).map((it,ix)=>`<tr><td><input data-ix="${ix}" data-f="name" value="${esc(it.name)}" style="width:70px;font-weight:700;text-align:left" aria-label="包材名稱"></td><td><input data-ix="${ix}" data-f="size" value="${esc(it.size||'')}" style="width:86px;font-size:14px" placeholder="規格" aria-label="${esc(it.name)}規格"></td><td><input data-ix="${ix}" data-f="price" type="number" inputmode="numeric" value="${esc(it.price??'')}" aria-label="${esc(it.name)}單價"></td><td><input data-ix="${ix}" data-f="stock" type="number" inputmode="numeric" value="${esc(it.stock??'')}" aria-label="${esc(it.name)}庫存"></td><td colspan="2">${me.role==='admin'?`<button type="button" data-rmix="${ix}" style="min-height:30px;padding:0 8px;font-size:12px;background:transparent;color:var(--acc)">${delArm==='ix'+ix?'確認刪除？':'刪除'}</button>`:''}</td></tr>`).join('');
+  if(!bxEdit){const sm=t=>t?`<small style="color:var(--mute);font-size:12px">${esc(t)}</small>`:'';
+    $('bxRows').innerHTML=BOXES.map(k=>{const b=boxes[k]||BDEF[k],buy=Math.max(need[k]-(+b.stock||0),0);return `<tr><td>${k}箱</td><td>${sm(b.size)}</td><td>${money(b.price)}</td><td><b>${+b.stock||0}</b></td><td>${need[k]}</td><td class="need">${buy}</td></tr>`}).join('')
+      +(boxes.items||[]).map(it=>`<tr><td>${esc(it.name)}</td><td>${sm(it.size)}</td><td>${it.price?money(it.price):''}</td><td><b>${+it.stock||0}</b></td><td colspan="2"></td></tr>`).join('')}
+  ['bxAddM','bxSave','bxCancel'].forEach(i=>$(i).classList.toggle('hide',!bxEdit));$('bxEdit').classList.toggle('hide',bxEdit);
   const buyN=BOXES.reduce((a,k)=>a+Math.max(need[k]-(+(boxes[k]||BDEF[k]).stock||0),0),0);
   $('bxStp').innerHTML=stamp(boxes._meta);
   $('ksum').innerHTML=`<div>可以包的客人<b style="color:var(--acc)">${todoC.length} 位</b></div><div>已到貨待包<b>${todoC.reduce((a,c)=>a+c.ready.reduce((x,r)=>x+(+r.l.qty||0),0),0)} 件</b></div><div>已包好、待寄出<b>${packs.size} 包</b></div><div>紙箱要訂購<b style="color:var(--acc)">${buyN} 個 · ${money(cost)}</b></div>`;
@@ -957,6 +961,8 @@ $('kf').onchange=renderPack;
 $('kseg').onclick=e=>{const b=e.target.closest('button[data-ks]');if(!b)return;$('kf').value=b.dataset.ks;renderPack()};$('kq').oninput=renderPack;
 $('kMsgSave').onclick=async()=>{try{await db.doc('settings/main').update({mergeMsg:$('kMsgT').value.trim()||MERGE_DEF});settings.mergeMsg=$('kMsgT').value.trim()||MERGE_DEF;$('kMsgM').textContent='已儲存'}catch(err){$('kMsgM').textContent='儲存失敗：'+(err?.message||err)}setTimeout(()=>$('kMsgM').textContent='',2500)};
 $('kMsgReset').onclick=()=>{$('kMsgT').value=MERGE_DEF};
+let bxEdit=false;
+$('bxEdit').onclick=()=>{bxEdit=true;renderPack()};$('bxCancel').onclick=()=>{bxEdit=false;$('bxMsg').textContent='';renderPack()};
 $('bxAddM').onclick=()=>{const n=prompt('新增包材名稱（例如：緩衝袋、貼紙、填充紙）');if(!n||!n.trim())return;
   boxes.items=[...(boxes.items||[]),{id:'m'+Date.now().toString(36),name:n.trim(),size:'',price:0,stock:0}];renderPack();renderKp();$('bxMsg').textContent='填好規格、單價、庫存後按「儲存包材庫存」'};
 $('bxRows').addEventListener('click',async e=>{const b=e.target.closest('button[data-rmix]');if(!b)return;const ix=+b.dataset.rmix;
@@ -998,7 +1004,7 @@ $('bxSave').onclick=async()=>{if(!db)return;const b=JSON.parse(JSON.stringify({.
   b.items=JSON.parse(JSON.stringify(boxes.items||[]));
   document.querySelectorAll('#bxRows input').forEach(i=>{const f=i.dataset.f,v=['size','name'].includes(f)?i.value.trim():(+i.value||0);if(i.dataset.bk)b[i.dataset.bk][f]=v;else if(i.dataset.ix!=null&&b.items[+i.dataset.ix])b.items[+i.dataset.ix][f]=v});
   b.items=b.items.filter(x=>x.name);
-  $('bxMsg').textContent='儲存中…';try{await db.doc('boxes/main').set(b);boxes=b;$('bxMsg').textContent='已儲存'}catch(err){$('bxMsg').textContent='儲存失敗：'+(err?.message||err)}
+  $('bxMsg').textContent='儲存中…';try{await db.doc('boxes/main').set(b);boxes={...boxes,...b};bxEdit=false;renderPack();$('bxMsg').textContent='已儲存'}catch(err){$('bxMsg').textContent='儲存失敗：'+(err?.message||err)}
   setTimeout(()=>$('bxMsg').textContent='',2500)};
 
 /* ---------- 集運：商品單 ---------- */
