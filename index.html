@@ -264,6 +264,7 @@ dialog h2{margin:0;font-size:20px}
 <div><label for="sFeeLo">代購費（台幣原價未滿 $500）</label><input id="sFeeLo" type="number" inputmode="numeric" min="0"></div>
 <div><label for="sFeeHi">代購費（$500 以上）</label><input id="sFeeHi" type="number" inputmode="numeric" min="0"></div>
 </div>
+<div class="row"><div><label for="sSea">海運每公斤運費</label><input id="sSea" type="number" inputmode="numeric" min="0"></div><div></div></div>
 <div style="margin-top:8px"><label for="sHello">明細開頭問候語</label><textarea id="sHello" rows="2"></textarea></div>
 <div style="margin-top:8px"><label for="sFoot">明細結尾提醒</label><textarea id="sFoot" rows="2"></textarea></div>
 <div class="row" style="margin-top:8px"><button id="sSave" class="p" style="flex:0 0 auto">儲存設定</button><span id="smsg" style="font-size:14px;color:var(--mute)"></span></div><div id="sStp"></div>
@@ -420,6 +421,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 </div>
 <div class="row">
 <div><label for="hTrk">貨運編號（官網寄到集運倉的單號）</label><input id="hTrk" placeholder="例如 CJ 大韓通運單號"></div>
+<div><label for="hKg">重量（公斤，集運倉秤的）</label><input id="hKg" type="number" inputmode="decimal" min="0" step="any" placeholder="沒填就用商品克數估"></div>
 </div>
 <div class="row">
 <div><label for="hCh">通路</label><input id="hCh" list="chList" placeholder="例如 LINE FRIENDS SQUARE"></div>
@@ -448,6 +450,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <h2 style="font-size:16px;margin-top:6px">這張單包含哪些客人的商品</h2>
 <div><label for="hQ">搜尋商品或客人</label><input id="hQ" type="search"></div>
 <p id="hCnt" style="margin:0;font-size:14px;color:var(--acc);font-weight:700"></p>
+<p id="hKgEst" class="cmsg"></p>
 <div id="hLines"></div>
 <div class="calc" style="margin-top:6px">
 <b style="font-size:15px">＋ 多買的放庫存（一起勾進這張單）</b>
@@ -544,7 +547,7 @@ COOKY 21000 790"></textarea><p id="vpxCalc" class="cmsg"></p></div>
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Math.round(+n||0).toLocaleString('zh-TW');
-const DEF={keep:20,dep:50,variants:'KOYA,RJ,SHOOKY,MANG,CHIMMY,TATA,COOKY',hello:'嗨嗨～收到您的訂單嘍～以下是訂單明細跟您確認一下',foot:'付款完成後請提供帳號後五碼～',ship50:50,pack:0,feeLo:50,feeHi:100};
+const DEF={keep:20,dep:50,variants:'KOYA,RJ,SHOOKY,MANG,CHIMMY,TATA,COOKY',hello:'嗨嗨～收到您的訂單嘍～以下是訂單明細跟您確認一下',foot:'付款完成後請提供帳號後五碼～',ship50:50,pack:0,feeLo:50,feeHi:100,sea:197};
 function pay(sub){const k=+settings.keep||0,d=settings.dep??50;return{dep:Math.ceil(sub*d/100),full:Math.max(sub-k,0),keep:Math.min(k,sub),d}}
 let db=null,assets=null,products=[],orders=[],settings={...DEF},loaded={p:0,o:0,s:0};
 let intOrders=[];const ALLO=()=>orders.concat(intOrders);
@@ -841,8 +844,8 @@ $('pform').onsubmit=async e=>{e.preventDefault();if(!db)return;
 $('fDel').onclick=async()=>{if(Date.now()-delP<3000){try{await db.doc('products/'+editP.id).delete();$('dlg').close()}catch{$('fMsg').textContent='刪除失敗'}}else{delP=Date.now();$('fDel').textContent='再按一次確認刪除'}};
 
 /* 設定 */
-function fillSettings(){$('sStp').innerHTML=stamp(settings);$('sKeep').value=settings.keep;$('sDep').value=settings.dep;$('sVar').value=settings.variants;$('sHello').value=settings.hello;$('sFoot').value=settings.foot??'';$('sShip50').value=settings.ship50??50;$('sPack').value=settings.pack??0;$('sFeeLo').value=settings.feeLo??50;$('sFeeHi').value=settings.feeHi??100}
-$('sSave').onclick=async()=>{if(!db)return;const d={keep:+$('sKeep').value||0,dep:$('sDep').value===''?50:+$('sDep').value,variants:$('sVar').value.trim(),hello:$('sHello').value.trim(),foot:$('sFoot').value.trim(),ship50:$('sShip50').value===''?50:+$('sShip50').value,pack:+$('sPack').value||0,feeLo:$('sFeeLo').value===''?50:+$('sFeeLo').value,feeHi:$('sFeeHi').value===''?100:+$('sFeeHi').value};try{await db.doc('settings/main').set(d);$('smsg').textContent='已儲存'}catch{$('smsg').textContent='儲存失敗'}setTimeout(()=>$('smsg').textContent='',3000)};
+function fillSettings(){$('sStp').innerHTML=stamp(settings);$('sKeep').value=settings.keep;$('sDep').value=settings.dep;$('sVar').value=settings.variants;$('sHello').value=settings.hello;$('sFoot').value=settings.foot??'';$('sShip50').value=settings.ship50??50;$('sPack').value=settings.pack??0;$('sFeeLo').value=settings.feeLo??50;$('sFeeHi').value=settings.feeHi??100;$('sSea').value=settings.sea??197}
+$('sSave').onclick=async()=>{if(!db)return;const d={keep:+$('sKeep').value||0,dep:$('sDep').value===''?50:+$('sDep').value,variants:$('sVar').value.trim(),hello:$('sHello').value.trim(),foot:$('sFoot').value.trim(),ship50:$('sShip50').value===''?50:+$('sShip50').value,pack:+$('sPack').value||0,feeLo:$('sFeeLo').value===''?50:+$('sFeeLo').value,feeHi:$('sFeeHi').value===''?100:+$('sFeeHi').value,sea:$('sSea').value===''?197:+$('sSea').value};try{await db.doc('settings/main').set(d);$('smsg').textContent='已儲存'}catch{$('smsg').textContent='儲存失敗'}setTimeout(()=>$('smsg').textContent='',3000)};
 
 /* boot */
 function boot(d){d=d||{};if(Array.isArray(d.cart))cart=d.cart;editingId=d.editingId||null;curCat=d.curCat||'';$('cust').value=d.cust||'';$('onote').value=d.note||'';$('odate').value=d.odate||iso();$('ptype').value=d.ptype||'未付款';$('paid').value=d.paid||'';renderCart();renderProducts();renderOrders();renderProdAdmin()}
@@ -918,6 +921,11 @@ $('bxSave').onclick=async()=>{if(!db)return;const b=JSON.parse(JSON.stringify({.
 
 /* ---------- 集運：商品單 ---------- */
 const BST=['已下單','已入倉','已出倉','已到貨'];
+const seaRate=()=>settings.sea===''||settings.sea==null?197:+settings.sea;
+const kgTxt=k=>(Math.round(k*100)/100).toLocaleString('en-US',{maximumFractionDigits:2})+' kg';
+function estKg(keys){/* 用商品克數估重量；keys=這張單的行，或商品單 id */let g=0,miss=0;const add=l=>{const p=products.find(x=>x.id===l.pid);const w=+p?.weight||0;if(!w)miss++;g+=w*(+l.qty||0)};
+  if(typeof keys==='string')ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(l.bid===keys)add(l)}));else keys.forEach(k=>{const [oid,i]=k.split('|'),l=ALLO().find(o=>o.id===oid)?.items?.[i];if(l)add(l)});return{kg:g/1000,miss}}
+const bKg=b=>+b.kg||estKg(b.id).kg;
 const inShipOf=b=>b.inShip??(b.status&&b.status!=='已下單');
 let batches=[],fundItems=[],editB=null,hSel=new Set(),hDelArm=false;
 const bById=id=>batches.find(b=>b.id===id);
@@ -955,6 +963,7 @@ function renderShip(){setTimeout(()=>{try{renderLast();renderShips()}catch{}});
     const i=BST.indexOf(b.status),at=b.stAt||{};
     return `<div class="oc"><div class="top"><h3>${esc(b.no)}</h3><span class="bt s${i+1}" style="font-size:13px">${esc(b.status)}</span></div>
 <div class="meta">${[b.ch,b.date&&('下單 '+b.date),wh&&('集運倉 '+wh.name)].filter(Boolean).map(esc).join(' · ')}</div>
+<div class="meta" style="color:var(--ink)">⚖️ 重量：${(()=>{const e=estKg(b.id);const k=+b.kg||e.kg;return k?`<b>${kgTxt(k)}</b>${b.kg?'':'（依商品克數估）'} · 海運估 ${money(Math.round(k*seaRate()))}`:'<span style="color:var(--mute)">還沒填</span>'})()}</div>
 <div class="meta" style="color:var(--ink)">🚚 貨運編號：${b.trk?`<b>${esc(b.trk)}</b> <button type="button" data-cpt="${esc(b.trk)}" style="min-height:28px;padding:0 8px;font-size:12px">複製</button>`:'<span style="color:var(--mute)">還沒填（按「修改」填入）</span>'}</div>
 <div class="meta">${BST.filter(s=>at[s]).map(s=>`${s} ${short(at[s])}`).join(' → ')}</div>
 <div class="it">${sum.size?[...sum.entries()].map(([k,q])=>`${esc(k)}×${q}`).join('、'):'<span class="meta">還沒勾商品，按「修改」把客人的商品加進來</span>'}</div>
@@ -992,7 +1001,7 @@ function hCalcF(){const fx=+$('hFx').value||0,r=+$('hRate').value||0,fee=+$('hFe
 ['hFx','hRate','hFee','hCur'].forEach(i=>$(i).addEventListener('input',hCalcF));
 $('hTwd').addEventListener('input',()=>{hTwdAuto=!$('hTwd').value;hCalcF()});
 function openB(b,preset){editB=b;hDelArm=false;$('hT').textContent=b?'修改商品單':'新增商品單';
-  $('hNo').value=b?.no||'';$('hTrk').value=b?.trk||'';$('hDate').value=b?.date||iso();$('hCh').value=b?.ch||'';$('hSt').value=b?.status||'已下單';
+  $('hNo').value=b?.no||'';$('hTrk').value=b?.trk||'';$('hKg').value=b?.kg??'';$('hDate').value=b?.date||iso();$('hCh').value=b?.ch||'';$('hSt').value=b?.status||'已下單';
   $('hCur').value=b?.cur||(/jp|日本/i.test(b?.ch||'')?'JPY':'KRW');$('hFx').value=b?.fx??'';$('hRate').value=b?.rate??'';$('hFee').value=b?.fee??'';$('hTwd').value=b?.twd??'';hTwdAuto=b?.twd==null;hCalcF();$('hIntl').value=b?.intl??'';$('hExtra').value=b?.extra??'';$('hExNote').value=b?.exNote||'';$('hNote').value=b?.note||'';$('hQ').value='';
   $('hWh').innerHTML='<option value="">（未選）</option>'+vendors.filter(v=>v.type==='集運倉').map(v=>`<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');$('hWh').value=b?.wh||'';
   hSel=new Set(preset||[]);ALLO().forEach(o=>(o.items||[]).forEach((l,i)=>{if(b&&l.bid===b.id)hSel.add(o.id+'|'+i)}));
@@ -1010,7 +1019,7 @@ function hsVar(){const p=products.find(x=>x.id===$('hsP').value);const vs=p?.var
 $('hsP').onchange=hsVar;
 $('hsAdd').onclick=async()=>{const p=products.find(x=>x.id===$('hsP').value),v=$('hsV').value,n=Math.floor(+$('hsN').value);if(!p||!(n>0)){$('hsMsg').textContent='請選商品並填數量';return}
   $('hsAdd').disabled=true;try{const k=await addStockBuy(p,v,n);hSel.add(k);$('hsMsg').textContent=`✓ 已加入 ${n} 個「${p.name}${v!=='單一款'?'（'+v+'）':''}」庫存，已勾進這張單`;$('hsN').value=1;setTimeout(hRender,300)}catch(err){$('hsMsg').textContent='加入失敗：'+(err?.message||err)}$('hsAdd').disabled=false};
-function hRender(){setTimeout(hCalcF);const g=hCands();let n=0;hSel.forEach(k=>{const [oid,i]=k.split('|');n+=+(ALLO().find(o=>o.id===oid)?.items?.[i]?.qty)||0});
+function hRender(){setTimeout(()=>{hCalcF();const e=estKg([...hSel]);$('hKgEst').textContent=e.kg?`勾的商品依克數估約 ${kgTxt(e.kg)}${e.miss?`（${e.miss} 件沒有克數）`:''} · 海運估 ${money(Math.round(e.kg*seaRate()))}`:''});const g=hCands();let n=0;hSel.forEach(k=>{const [oid,i]=k.split('|');n+=+(ALLO().find(o=>o.id===oid)?.items?.[i]?.qty)||0});
   $('hCnt').textContent=`已勾 ${n} 件`;
   $('hLines').innerHTML=g.size?[...g.entries()].map(([name,rs],gi)=>{const all=rs.every(r=>hSel.has(r.k));const tq=rs.reduce((a,r)=>a+(+r.l.qty||0),0);
     return `<div class="hg"><label class="sw"><input type="checkbox" data-hg="${gi}"${all?' checked':''}> <b>${esc(name)}</b>&nbsp;共 ${tq} 件</label><div class="hl">${rs.map(r=>`<label class="sw"><input type="checkbox" data-hk="${esc(r.k)}"${hSel.has(r.k)?' checked':''}> ${r.o.internal?'<b style="color:#3f7d4e">📦 庫存進貨</b>':esc(r.o.customer||'（未填名稱）')} ×${+r.l.qty} <small style="color:var(--mute)">${r.o.internal?'放進庫存的':esc(r.o.date)+' · '+esc(r.o.status)}</small></label>`).join('')}</div></div>`}).join(''):'<div class="empty">沒有還沒下單的客人商品</div>';
@@ -1021,7 +1030,7 @@ $('hLines').onchange=e=>{const t=e.target;if(t.dataset.hk){t.checked?hSel.add(t.
   if(t.dataset.hg!=null){hGroups[+t.dataset.hg].forEach(r=>t.checked?hSel.add(r.k):hSel.delete(r.k))}hRender()};
 $('hform').onsubmit=async e=>{e.preventDefault();const no=$('hNo').value.trim();if(!no){$('hMsg').textContent='請填商品單號';return}
   const st=$('hSt').value,at={...(editB?.stAt||{})};if(!at[st])at[st]=Date.now();
-  const d={trk:$('hTrk').value.trim(),cur:$('hCur').value,fx:+$('hFx').value||null,rate:+$('hRate').value||null,fee:+$('hFee').value||0,twd:+$('hTwd').value||null,no,date:$('hDate').value,ch:$('hCh').value.trim(),wh:$('hWh').value,status:st,stAt:at,intl:+$('hIntl').value||0,extra:+$('hExtra').value||0,exNote:$('hExNote').value.trim(),note:$('hNote').value.trim(),updated:Date.now()};
+  const d={kg:+$('hKg').value||null,trk:$('hTrk').value.trim(),cur:$('hCur').value,fx:+$('hFx').value||null,rate:+$('hRate').value||null,fee:+$('hFee').value||0,twd:+$('hTwd').value||null,no,date:$('hDate').value,ch:$('hCh').value.trim(),wh:$('hWh').value,status:st,stAt:at,intl:+$('hIntl').value||0,extra:+$('hExtra').value||0,exNote:$('hExNote').value.trim(),note:$('hNote').value.trim(),updated:Date.now()};
   $('hSave').disabled=true;$('hMsg').textContent='儲存中…';
   try{let id=editB?.id;if(id)await db.doc('batches/'+id).update(d);else id=(await db.collection('batches').add({...d,created:Date.now()})).id;
     for(const o of ALLO()){let ch=false;const items=(o.items||[]).map((l,i)=>{const want=hSel.has(o.id+'|'+i);
@@ -1091,8 +1100,8 @@ $('xlAll').onclick=async()=>{const btn=$('xlAll');btn.disabled=true;$('xlMsg').t
     sheet('訂單明細',[['訂購人','cust',18],['下單日期','date',12],['類型','kind',8],['商品','name',30],['角色','v',10],['數量','q',6],['單價','price',8,M],['小計','sub',9,M],['成本','cost',9,M],['韓端運費','ship',9,M],['商品單號','batch',14],['商品單狀況','bst',11],['貨物狀態','track',16],['訂單狀態','st',9],['付款方式','pay',11],['已付','paid',9,M],['未付','due',9,M],['多付要內退','over',10,M],['後五碼','bank',9],['備註','note',24],['紙箱','box',6],['最後更新','upd',16,DF],['更新人','by',10]],ol);
     sheet('商品',[['商品','name',30],['類型','kind',8],['通路','ch',20],['售價','price',8,M],['官網原價','orig',12],['台幣原價','twd',9,M],['克數','wt',7],['尺寸','size',12],['運費','ship',7,M],['代購費','fee',7,M],['包材','pack',7,M],['角色','vars',30],['售罄','so',24],['庫存','stk',16],['上架','listed',6],['官網連結','url',40]],
       products.map(p=>({name:p.name,kind:{pre:'預購',stock:'庫存'}[pkind(p)]||'一般',ch:p.channel,price:+p.price||0,orig:p.origPrice,twd:p.twd,wt:p.weight,size:p.size||'',ship:p.shipFee,fee:p.fee,pack:p.pack,vars:(p.variants||[]).join(','),so:(p.soldOut||[]).join(','),stk:pkind(p)==='stock'?stockTxt(p):'',listed:p.listed?'是':'否',url:p.url})));
-    sheet('商品單',[['商品單號','no',16],['貨運編號','trk',18],['下單日期','date',12],['通路','ch',20],['狀況','st',9],['在集運','ins',8],['幣別','cur',6],['外幣金額','fx',11,M],['刷卡匯率','rate',9],['手續費','fee',8,M],['台幣實付','twd',10,M],['件數','n',6],['客人數','c',7],['備註','note',24]],
-      batches.map(b=>{let n=0;const cs=new Set();ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(l.bid===b.id){n+=+l.qty||0;if(!o.internal)cs.add(o.customer)}}));return{no:b.no,trk:b.trk||'',date:b.date,ch:b.ch,st:b.status,ins:inShipOf(b)?'是':'否',cur:b.cur,fx:b.fx,rate:b.rate,fee:b.fee,twd:b.twd,n,c:cs.size,note:b.note}}));
+    sheet('商品單',[['商品單號','no',16],['貨運編號','trk',18],['重量kg','kg',9],['下單日期','date',12],['通路','ch',20],['狀況','st',9],['在集運','ins',8],['幣別','cur',6],['外幣金額','fx',11,M],['刷卡匯率','rate',9],['手續費','fee',8,M],['台幣實付','twd',10,M],['件數','n',6],['客人數','c',7],['備註','note',24]],
+      batches.map(b=>{let n=0;const cs=new Set();ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(l.bid===b.id){n+=+l.qty||0;if(!o.internal)cs.add(o.customer)}}));return{no:b.no,trk:b.trk||'',kg:Math.round(bKg(b)*100)/100||null,date:b.date,ch:b.ch,st:b.status,ins:inShipOf(b)?'是':'否',cur:b.cur,fx:b.fx,rate:b.rate,fee:b.fee,twd:b.twd,n,c:cs.size,note:b.note}}));
     sheet('集運單',[['集運單號','no',16],['出貨日期','date',12],['狀況','st',9],['商品單','bs',30],['國際運費','intl',10,M],['包材費','pack',9,M],['其他收費','other',9,M],['其他說明','on',20],['合計','tot',10,M],['備註','note',24]],
       ships.map(x=>({no:x.no,date:x.date,st:x.status,bs:(x.bids||[]).map(id=>bById(id)?.no).filter(Boolean).join('、'),intl:x.intl,pack:x.pack,other:x.other,on:x.oNote,tot:xCost(x),note:x.note})));
     sheet('其他包材支出',[['日期','date',12],['項目','item',30],['金額','amt',10,M],['記錄人','by',10]],fundItems.map(x=>({date:x.date,item:x.item,amt:x.amt,by:uname(x._by||x.by)})));
@@ -1144,7 +1153,7 @@ function renderShips(){
     return `<div class="oc"><div class="top"><h3>${esc(x.no)}</h3><span class="amt">${money(xCost(x))}</span></div>
 <div class="meta">${[x.date&&('出貨 '+x.date),wh&&('集運倉 '+wh.name),x.status].filter(Boolean).map(esc).join(' · ')}</div>
 <div class="it">商品單：${bs.length?bs.map(b=>esc(b.no)).join('、'):'（還沒勾）'} · ${os.size} 張訂單 · ${n} 件</div>
-<div class="fin">國際運費 ${money(x.intl)} · 包材 ${money(x.pack)} · 其他收費 ${money(x.other)}${x.oNote?'（'+esc(x.oNote)+'）':''}${os.size?`<br>平均每張訂單 ${money(Math.round(xCost(x)/os.size))}`:''}${x.note?'<br>'+esc(x.note):''}</div>${stamp(x)}
+${(()=>{const kg=(x.bids||[]).map(bById).filter(Boolean).reduce((a,b)=>a+bKg(b),0);return kg?`<div class="meta">⚖️ 共 ${kgTxt(kg)} · 海運估 ${money(Math.round(kg*seaRate()))}</div>`:''})()}<div class="fin">國際運費 ${money(x.intl)} · 包材 ${money(x.pack)} · 其他收費 ${money(x.other)}${x.oNote?'（'+esc(x.oNote)+'）':''}${os.size?`<br>平均每張訂單 ${money(Math.round(xCost(x)/os.size))}`:''}${x.note?'<br>'+esc(x.note):''}</div>${stamp(x)}
 <div class="act" style="margin-top:8px"><select data-xs="${esc(x.id)}" aria-label="狀況"><option${x.status==='已出倉'?' selected':''}>已出倉</option><option${x.status==='已到貨'?' selected':''}>已到貨</option></select><button data-xe="${esc(x.id)}">修改</button></div></div>`}).join(''):'<div class="empty">還沒有集運單</div>';
 }
 async function xSync(x){/* 集運單的狀況同步到裡面的商品單 */
@@ -1162,8 +1171,8 @@ function openX(x){editX=x;xDelArm=false;$('xT').textContent=x?'修改集運單':
 function xRender(){const used=new Set(ships.filter(s=>s.id!==editX?.id).flatMap(s=>s.bids||[]));
   const bs=batches.filter(b=>!used.has(b.id)&&inShipOf(b)).sort((a,b)=>(b.created||0)-(a.created||0));
   $('xBs').innerHTML=bs.length?bs.map(b=>{let n=0;const cs=new Set();ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(l.bid===b.id){n+=+l.qty||0;cs.add((o.customer||'').trim())}}));
-    return `<label class="sw hg"><input type="checkbox" data-xb="${esc(b.id)}"${xSel.has(b.id)?' checked':''}> <b>${esc(b.no)}</b>&nbsp;<small style="color:var(--mute)">${b.trk?'🚚'+esc(b.trk)+' · ':''}${esc(b.status)} · ${n} 件 · ${cs.size} 位客人</small></label>`}).join(''):'<div class="empty">沒有可以合包的商品單</div>';
-  $('xCnt').textContent=`已勾 ${xSel.size} 張商品單`}
+    return `<label class="sw hg"><input type="checkbox" data-xb="${esc(b.id)}"${xSel.has(b.id)?' checked':''}> <b>${esc(b.no)}</b>&nbsp;<small style="color:var(--mute)">${bKg(b)?'⚖️'+kgTxt(bKg(b))+(b.kg?'':'(估)')+' · ':''}${b.trk?'🚚'+esc(b.trk)+' · ':''}${esc(b.status)} · ${n} 件 · ${cs.size} 位客人</small></label>`}).join(''):'<div class="empty">沒有可以合包的商品單</div>';
+  const kg=[...xSel].map(bById).filter(Boolean).reduce((a,b)=>a+bKg(b),0);$('xCnt').textContent=`已勾 ${xSel.size} 張商品單${kg?` · 共 ${kgTxt(kg)} · 海運估 ${money(Math.round(kg*seaRate()))}（每公斤 ${money(seaRate())}）`:''}`}
 $('xBs').onchange=e=>{const t=e.target.closest('input[data-xb]');if(!t)return;t.checked?xSel.add(t.dataset.xb):xSel.delete(t.dataset.xb);xRender()};
 $('xform').onsubmit=async e=>{e.preventDefault();const no=$('xNo').value.trim();if(!no){$('xMsg').textContent='請填集運單號';return}
   const d={no,date:$('xDate').value,wh:$('xWh').value,status:$('xSt').value,intl:+$('xIntl').value||0,pack:+$('xPack').value||0,other:+$('xOther').value||0,oNote:$('xONote').value.trim(),note:$('xNote').value.trim(),bids:[...xSel]};
