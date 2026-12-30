@@ -1549,6 +1549,13 @@ $('logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
 {const h=window.claude?.hot;h?.ready?h.ready(boot):boot(h?.data);}
 /* 數字欄位：滑鼠滾輪不會改到數字 */
 document.addEventListener('wheel',e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='number'&&document.activeElement===t)t.blur()},{passive:true});
+/* 自動檢查新版本：網站更新後，手機上會跳出「有新版本」提示 */
+const APP_VER='202612302242';
+async function verCheck(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
+  if(v&&v!==APP_VER&&!document.getElementById('verBar')){const d=document.createElement('button');d.id='verBar';d.type='button';d.textContent='🔄 有新版本，點這裡更新';
+    d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:99;background:var(--acc);color:#fff;border-radius:99px;padding:0 18px;min-height:44px;box-shadow:0 4px 14px #0003';
+    d.onclick=()=>location.replace(location.pathname+'?v='+v+location.hash);document.body.appendChild(d)}}catch{}}
+verCheck();setInterval(verCheck,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
 </script>
 </body>
 </html>
