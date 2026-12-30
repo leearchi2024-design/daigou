@@ -600,7 +600,9 @@ const ST=['未付款','已付款','已出貨','已完成'];
 /* tabs */
 (()=>{const h=document.querySelector('header');const f=()=>document.documentElement.style.setProperty('--hh',h.offsetHeight+'px');f();try{new ResizeObserver(f).observe(h)}catch{addEventListener('resize',f)}})();
 const views={order:'v-order',pre:'v-order',list:'v-list',prod:'v-prod',wait:'v-wait',ship:'v-ship',pack:'v-pack',acct:'v-acct',task:'v-task',vend:'v-vend'};
-const USERS={'leevivi@mail.com':{name:'LEEVIVI',label:'主帳號',role:'admin'},'xuan@mail.com':{name:'XUAN',label:'包貨',role:'pack'}};
+/* 兩個帳號權限一樣，資料各自分開（各看各的） */
+let myUid=null;
+const USERS={'leevivi@mail.com':{name:'LEEVIVI',label:'',role:'admin'},'xuan@mail.com':{name:'XUAN',label:'',role:'admin'}};
 const ROLE_TABS={admin:['order','pre','list','prod','wait','ship','pack','acct','task','vend'],pack:['pack','task','vend']};
 let me={email:'',name:'',label:'',role:''};
 const allowed=v=>!me.role||ROLE_TABS[me.role].includes(v);
@@ -876,9 +878,9 @@ function boot(d){d=d||{};if(Array.isArray(d.cart))cart=d.cart;editingId=d.editin
 
 /* ---------- 角色 ---------- */
 function setMe(email){
-  const e=(email||'').toLowerCase(),u=USERS[e]||{name:e,label:'包貨',role:'pack'};
+  const e=(email||'').toLowerCase(),u=USERS[e]||{name:e.split('@')[0].toUpperCase(),label:'',role:'admin'};
   me={email:e,...u};
-  $('who').textContent=`${u.name}（${u.label}）`;$('who').classList.remove('hide');$('logout').classList.remove('hide');
+  $('who').textContent=u.label?`${u.name}（${u.label}）`:u.name;$('who').classList.remove('hide');$('logout').classList.remove('hide');
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('hide',!allowed(b.dataset.v)));
   $('sub').textContent=me.role==='admin'?'點商品幫客人開單，自動算好金額':'看要包哪些貨、紙箱夠不夠、還有交辦的工作';
   $('taskNew').classList.toggle('hide',me.role!=='admin');
@@ -1485,7 +1487,7 @@ function mkDB(){
     onSnapshot(ok,bad){subs.push({c,ok,bad});refresh(c)}
   }}
   function doc(p){const i=p.indexOf('/'),c=p.slice(0,i),id=p.slice(i+1);return{
-    async set(d){chk(await SB.from(T).upsert({col:c,id,data:st(d),updated_at:new Date().toISOString()}));refresh(c)},
+    async set(d){chk(await SB.from(T).upsert({owner:myUid,col:c,id,data:st(d),updated_at:new Date().toISOString()},{onConflict:'owner,col,id'}));refresh(c)},
     async update(part){const r=chk(await SB.from(T).select('data').eq('col',c).eq('id',id).single());
       chk(await SB.from(T).update({data:st({...r.data.data,...part}),updated_at:new Date().toISOString()}).eq('col',c).eq('id',id));refresh(c)},
     async delete(){chk(await SB.from(T).delete().eq('col',c).eq('id',id));refresh(c)},
@@ -1537,7 +1539,7 @@ $('logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
 (async()=>{
   if(!SB){$('status').textContent='還沒設定好：請在 config.js 填入 Supabase 的網址和金鑰';$('status').classList.remove('hide');return}
   SB.auth.onAuthStateChange((ev,session)=>{
-    if(session){showLogin(false);setMe(session.user.email);startData()}
+    if(session){showLogin(false);myUid=session.user.id;setMe(session.user.email);startData()}
     else if(!started)showLogin(true);
   });
   const {data:{session}}=await SB.auth.getSession();
