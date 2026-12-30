@@ -682,13 +682,14 @@ let _bw=null,_bwKey='';
 function bWeights(){/* 每張有填台幣實付的商品單：客人商品預估成本合計，用來按比例分攤實付 */
   const key=ALLO().length+'|'+batches.map(b=>b.id+':'+(b.twd||'')+':'+(b._at||'')).join(',')+'|'+ALLO().reduce((a,o)=>a+(o._at||0),0);
   if(_bw&&_bwKey===key)return _bw;const m={};
-  ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(!l.bid)return;const p=products.find(x=>x.id===l.pid)||{};const c=(+(l.cost??p.twd)||0)-(+p.pack||0);m[l.bid]=(m[l.bid]||0)+Math.max(c,0)*(+l.qty||0)}));
+  ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(!l.bid)return;const p=products.find(x=>x.id===l.pid)||{};const c=(+(l.cost??p.twd)||0)-(l.cost!=null?(+p.pack||0):0);m[l.bid]=(m[l.bid]||0)+Math.max(c,0)*(+l.qty||0)}));
   _bw=m;_bwKey=key;return m}
 function ofin(o){let amt=0,cost=0,est=0,ship=0,miss=0,act=0,pend=0;const W=bWeights();
   (o.items||[]).forEach(l=>{const p=products.find(x=>x.id===l.pid)||{};const q=+l.qty||0;const c=l.cost??p.twd,sh=l.ship??p.shipFee;if(c==null)miss++;
-    const e=(+c||0)*q;est+=e;amt+=(+l.price||0)*q;ship+=(+sh||0)*q;
+    /* 包材算在運費裡（同一類），不算商品成本 */
+    const pk=l.cost!=null?(+p.pack||0)*q:0,e=Math.max((+c||0)*q-pk,0);est+=e;amt+=(+l.price||0)*q;ship+=(+sh||0)*q+pk;
     const b=l.bid&&bById(l.bid);
-    if(b&&+b.twd&&W[l.bid]>0){const pk=(+p.pack||0)*q,share=Math.max(e-pk,0)/W[l.bid];const a=Math.round(+b.twd*share)+pk;cost+=a;act+=a}
+    if(b&&+b.twd&&W[l.bid]>0){const a=Math.round(+b.twd*e/W[l.bid]);cost+=a;act+=a}
     else{cost+=e;if(!l.stock)pend+=q}});
   return{amt,cost,est,act,pend,ship,profit:amt-cost-ship,miss}}
 function opay(o){const sub=+o.subtotal||0,f=pay(sub).full;let pd=+o.paid||0;if(!pd&&['已付款','已出貨','已完成'].includes(o.status))pd=f;return{full:f,paid:pd,due:Math.max(sub-pd,0),over:Math.max(pd-sub,0)}}
@@ -699,7 +700,7 @@ function renderOrders(){
   const unpaid=orders.filter(o=>o.status==='未付款');
   const T=list.reduce((a,o)=>{const x=ofin(o);a.amt+=x.amt;a.cost+=x.cost;a.est+=x.est;a.act+=x.act;a.pend+=x.pend;a.ship+=x.ship;a.profit+=x.profit;return a},{amt:0,cost:0,est:0,act:0,pend:0,ship:0,profit:0});
   $('osum').innerHTML=`<div>訂單<b>${list.length}${list.length!==orders.length?` / ${orders.length}`:''}</b></div>${(()=>{const P=list.reduce((a,o)=>{const y=opay(o);a.paid+=y.paid;a.due+=y.due;if(y.paid>0)a.pn++;if(y.due>0)a.dn++;return a},{paid:0,due:0,pn:0,dn:0});return `<div>已付款項<b style="color:var(--acc)">${P.pn} 筆 · ${money(P.paid)}</b></div><div>未付款項<b class="st-未付款">${P.dn} 筆 · ${money(P.due)}</b></div>`})()}
-<div>訂單金額<b>${money(T.amt)}</b></div><div>商品成本<b>${money(T.act)}</b><small style="color:var(--mute);font-size:12px;font-weight:400">實際下單加總<br>（預估 ${money(T.est)}）${T.pend?`<br>${T.pend} 件還沒有實際下單金額`:''}</small></div><div>運費成本（要預留）<b>${money(T.ship)}</b></div><div>利潤<b style="color:var(--acc)">${money(T.profit)}</b></div>`;
+<div>訂單金額<b>${money(T.amt)}</b></div><div>商品成本<b>${money(T.act)}</b><small style="color:var(--mute);font-size:12px;font-weight:400">實際下單加總<br>（預估 ${money(T.est)}）${T.pend?`<br>${T.pend} 件還沒有實際下單金額`:''}</small></div><div>運費＋包材（要預留）<b>${money(T.ship)}</b></div><div>利潤<b style="color:var(--acc)">${money(T.profit)}</b></div>`;
   const L1=list.filter(o=>!isPlaced(o)),eqv=$('eq').value.trim().toLowerCase(),L2=orders.filter(o=>isPlaced(o)&&(!eqv||[o.customer,o.bank,o.note,o.date,...(o.items||[]).map(l=>lname(l)+' '+l.variant+' '+(bById(l.bid)?.no||''))].join(' ').toLowerCase().includes(eqv)));
   $('t-wait').innerHTML='成立訂單'+(batches.filter(b=>!inShipOf(b)).length?`<i>${batches.filter(b=>!inShipOf(b)).length}</i>`:'');
   const card=o=>`<div class="oc"><div class="top"><h3>${okindOf(o)?KTAG[okindOf(o)]+' ':''}${esc(o.customer||'（未填名稱）')}</h3><span class="amt">${money(o.total)}${(()=>{const v=opay(o).over;return v?`<br><small class="refund" style="font-size:13px">${o.refunded?'已內退':'要內退'} ${money(v)}</small>`:''})()}</span></div>
@@ -733,8 +734,8 @@ $('olist').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
 };
 
 /* ---------- 商品 ---------- */
-function lineActual(l){const W=bWeights(),b=l.bid&&bById(l.bid),q=+l.qty||0,p=products.find(x=>x.id===l.pid)||{},e=(+(l.cost??p.twd)||0)*q;
-  if(b&&+b.twd&&W[l.bid]>0){const pk=(+p.pack||0)*q;return{v:Math.round(+b.twd*Math.max(e-pk,0)/W[l.bid])+pk,act:true}}return{v:e,act:false}}
+function lineActual(l){const W=bWeights(),b=l.bid&&bById(l.bid),q=+l.qty||0,p=products.find(x=>x.id===l.pid)||{},e=Math.max((+(l.cost??p.twd)||0)*q-(l.cost!=null?(+p.pack||0)*q:0),0);
+  if(b&&+b.twd&&W[l.bid]>0){return{v:Math.round(+b.twd*e/W[l.bid]),act:true}}return{v:e,act:false}}
 function stockBuyInfo(p){const ls=[];intOrders.forEach(o=>(o.items||[]).forEach(l=>{if((l.sid||l.pid+'-stock')===p.id)ls.push(l)}));
   if(!ls.length)return '';return `<div style="font-size:12px;margin-top:2px">${ls.map(l=>{const a=lineActual(l);return `<div>📦 ${esc(l.variant)} ×${+l.qty} ${btag(l)} · ${a.act?'實際成本':'預估成本'} ${money(a.v)}</div>`}).join('')}</div>`}
 function renderProdAdmin(){
@@ -946,13 +947,13 @@ function renderByCustomer(list){
 }
 function fund(){
   let inc=0,pend=0,boxN=0,boxC=0;
-  let shipT=0,packT=0;orders.forEach(o=>{(o.items||[]).forEach(l=>{const p=products.find(x=>x.id===l.pid),q=+l.qty||0;shipT+=lship(l)*q;packT+=(+p?.pack||0)*q});inc=shipT+packT;
+  let shipT=0,packT=0;orders.forEach(o=>{shipT+=ofin(o).ship;inc=shipT;
     if(o.packed){boxN++;boxC+=+(o.boxCost??(boxes[o.box]||BDEF[o.box]||{}).price)||0}});
   const intl=batches.reduce((a,b)=>a+(+b.intl||0),0)+ships.reduce((a,x)=>a+(+x.intl||0),0),xpack=ships.reduce((a,x)=>a+(+x.pack||0),0),extra=batches.reduce((a,b)=>a+(+b.extra||0),0)+ships.reduce((a,x)=>a+(+x.other||0),0),other=fundItems.reduce((a,x)=>a+(+x.amt||0),0);
   const out=boxC+intl+xpack+extra+other;return{inc,pend,shipT,packT,boxN,boxC,intl,xpack,extra,other,out,bal:inc-out}}
 function renderShip(){setTimeout(()=>{try{renderLast();renderShips()}catch{}});
   const F=fund();
-  $('gSum').innerHTML=`<div>包材運費經費<b>${money(F.inc)}</b><small style="color:var(--mute);font-size:12px">所有訂單的運費 ${money(F.shipT)}${F.packT?` ＋ 包材 ${money(F.packT)}`:''}</small></div><div>已支出<b>${money(F.out)}</b><small style="color:var(--mute);font-size:12px">運費／包材／其他收費</small></div><div>剩餘資金<b style="color:${F.bal<0?'#b4534d':'var(--acc)'}">${money(F.bal)}</b>${F.bal<0?'<small style="color:#b4534d;font-size:12px">經費不夠付了</small>':''}</div>`;
+  $('gSum').innerHTML=`<div>包材運費經費<b>${money(F.inc)}</b><small style="color:var(--mute);font-size:12px">所有訂單的運費＋包材（跟訂單頁一樣）</small></div><div>已支出<b>${money(F.out)}</b><small style="color:var(--mute);font-size:12px">運費／包材／其他收費</small></div><div>剩餘資金<b style="color:${F.bal<0?'#b4534d':'var(--acc)'}">${money(F.bal)}</b>${F.bal<0?'<small style="color:#b4534d;font-size:12px">經費不夠付了</small>':''}</div>`;
   $('gDet').textContent=`支出明細：國際運費 ${money(F.intl)} · 集運包材 ${money(F.xpack)} · 其他收費 ${money(F.extra)} · 台灣出貨紙箱 ${F.boxN} 個 ${money(F.boxC)} · 其他包材 ${money(F.other)}`;
   $('gList').innerHTML=[...fundItems].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(x=>`<div><span>${esc(x.date)} ${esc(x.item)}<br><small style="color:var(--mute)">${esc(uname(x._by||x.by))}</small></span><span>${money(x.amt)}<button data-gx="${esc(x.id)}">${delArm===x.id?'確認刪除？':'刪除'}</button></span></div>`).join('');
   const f=$('hf').value;
@@ -1107,7 +1108,7 @@ $('xlAll').onclick=async()=>{const btn=$('xlAll');btn.disabled=true;$('xlMsg').t
     sheet('其他包材支出',[['日期','date',12],['項目','item',30],['金額','amt',10,M],['記錄人','by',10]],fundItems.map(x=>({date:x.date,item:x.item,amt:x.amt,by:uname(x._by||x.by)})));
     sheet('聯絡本',[['類型','type',8],['稱呼／名稱','name',20],['姓名／聯絡人','who',14],['電話','tel',14],['LINE／IG','line',16],['會員編號','mem',12],['地址／門市','addr',30],['網址','url',30],['費用','price',24],['備註','note',24]],
       vendors.map(v=>({type:v.type,name:v.name,who:v.who,tel:v.tel,line:v.line,mem:v.mem,addr:v.addr,url:v.url,price:v.price,note:v.note})));
-    const F=fund();sheet('經費摘要',[['項目','k',24],['金額','v',12,M]],[{k:'包材運費經費',v:F.inc},{k:'其中運費',v:F.shipT},{k:'其中包材',v:F.packT},{k:'國際運費',v:F.intl},{k:'集運包材',v:F.xpack},{k:'其他收費',v:F.extra},{k:'台灣出貨紙箱',v:F.boxC},{k:'其他包材',v:F.other},{k:'已支出合計',v:F.out},{k:'剩餘資金',v:F.bal}]);
+    const F=fund();sheet('經費摘要',[['項目','k',24],['金額','v',12,M]],[{k:'包材運費經費（運費＋包材）',v:F.inc},{k:'國際運費',v:F.intl},{k:'集運包材',v:F.xpack},{k:'其他收費',v:F.extra},{k:'台灣出貨紙箱',v:F.boxC},{k:'其他包材',v:F.other},{k:'已支出合計',v:F.out},{k:'剩餘資金',v:F.bal}]);
     await saveWB(wb,`代購資料紀錄_${today().replace(/\//g,'')}.xlsx`);$('xlMsg').textContent=`✓ 已匯出資料紀錄（${ol.length} 筆訂單明細、${products.length} 個商品、${batches.length} 張商品單）`}
   catch(err){$('xlMsg').textContent='匯出失敗：'+(err?.message||err)}btn.disabled=false};
 
