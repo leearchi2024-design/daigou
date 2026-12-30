@@ -778,7 +778,7 @@ $('addP').onclick=()=>openP(null);
 let pendingPhoto=null,delP=0;
 function openP(p){editP=p;pendingPhoto=null;$('dlgT').textContent=p?'編輯商品':'新增商品';$('fName').value=p?.name||'';$('fCh').value=p?.channel||($('pc').value!=='未分類'?$('pc').value:'');$('fPrice').value=p?.price??'';$('fOrig').value=p?.origPrice||'';$('fVar').value=p?(p.variants||[]).join(','):settings.variants;$('fUrl').value=p?.url||'';$('fTwd').value=p?.twd??'';$('fWt').value=p?.weight??'';$('fShip').value=p?.shipFee??'';$('fFee').value=p?.fee??'';shipAuto=p?.shipFee==null;fCalc();$('fSold').value=(p?.soldOut||[]).join(',');$('fVurl').value=Object.entries(p?.variantUrls||{}).map(([k,u])=>k+' '+u).join('\n');$('fListed').checked=p?!!p.listed:true;$('fPhoto').value='';$('fPhMsg').textContent=p?.photo?'已有照片，選新照片會取代':'';$('fMsg').textContent='';$('fDel').classList.toggle('hide',!p);$('fDel').textContent='刪除這個商品';
   $('cUrl').value=p?.url||'';$('cMsg').textContent='';$('cCur').value=p?.currency&&['KRW','JPY','TWD'].includes(p.currency)?p.currency:'KRW';$('cFx').value=p?.fx??'';$('cRate').value=p?.rate??'';$('fPack').value=p?(p.pack??''):(settings.pack??'');$('cHalf').checked=p?!!p.half:false;
-  twdAuto=!p||p.twd==null;feeAuto=!p||p.fee==null;priceAuto=!p;$('fVpx').value=p?.vpxText||'';$('fKind').value=pkind(p);$('fStock').value=p?stockTxt(p):'';$('fRel').value=p?.release||'';$('fSize').value=p?.dims?.length?p.dims.join('×'):'';fCalc();vpxCalc();
+  twdAuto=!p||p.twd==null;feeAuto=!p||p.fee==null;priceAuto=!p;if(!p&&$('fShip').value==='')$('fShip').value=50;$('fVpx').value=p?.vpxText||'';$('fKind').value=pkind(p);$('fStock').value=p?stockTxt(p):'';$('fRel').value=p?.release||'';$('fSize').value=p?.dims?.length?p.dims.join('×'):'';fCalc();vpxCalc();
   if(!assets){$('fPhoto').disabled=true;$('fPhMsg').textContent='目前無法上傳照片'}else $('fPhoto').disabled=false;
   $('dlg').showModal()}
 let shipAuto=true;
@@ -802,6 +802,7 @@ function recompute(){setTimeout(vpxCalc);
   if(twdAuto&&fx&&rate)$('fTwd').value=r5(fx*rate);
   const g=num('fWt');
   if(shipAuto&&g){const s=Math.ceil(g/50)*(settings.ship50===''||settings.ship50==null?50:+settings.ship50);$('fShip').value=$('cHalf').checked?Math.ceil(s/2):s}
+  else if(shipAuto&&!g&&$('fShip').value===''){$('fShip').value=50}/* 沒有克數時，運費先預設 $50 */
   const t=num('fTwd');
   if(feeAuto&&t)$('fFee').value=t<500?(+settings.feeLo||0):(+settings.feeHi||0);
   if(priceAuto&&t)$('fPrice').value=r5(t+num('fShip')+num('fFee')+num('fPack'));
