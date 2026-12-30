@@ -280,6 +280,7 @@ dialog h2{margin:0;font-size:20px}
 .bx input{min-height:38px;padding:6px 2px;text-align:center;width:44px}.bx th,.bx td{padding:6px 2px!important}
 .bx .need{font-weight:900;color:var(--acc);font-size:16px}
 .pk{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.kord{display:flex;gap:4px}.kord button{min-height:30px;padding:0 8px;font-size:12px}
 .pk select{width:auto;flex:0 0 auto}
 .pk label.sw{font-size:15px;font-weight:700}
 .oc.done{opacity:.7}
@@ -365,6 +366,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <div><label for="kq">搜尋客人</label><input id="kq" type="search" placeholder="名稱或商品"></div>
 </div>
 <div id="klist" class="olist"></div>
+<div id="kMsgSet" class="set hide" style="margin-top:12px"><h2>通知合併的文字</h2><textarea id="kMsgT" rows="3"></textarea><div class="row" style="margin-top:6px"><button id="kMsgSave" class="p" style="flex:0 0 auto">儲存文字</button><button id="kMsgReset" type="button" style="flex:0 0 auto">改回預設</button><span id="kMsgM" style="font-size:14px;color:var(--mute)"></span></div></div>
 </section>
 
 <section id="v-task" class="hide">
@@ -855,7 +857,7 @@ $('fDel').onclick=async()=>{if(Date.now()-delP<3000){try{await db.doc('products/
 
 /* 設定 */
 function fillSettings(){$('sStp').innerHTML=stamp(settings);$('sKeep').value=settings.keep;$('sDep').value=settings.dep;$('sVar').value=settings.variants;$('sHello').value=settings.hello;$('sFoot').value=settings.foot??'';$('sShip50').value=settings.ship50??50;$('sPack').value=settings.pack??0;$('sFeeLo').value=settings.feeLo??50;$('sFeeHi').value=settings.feeHi??100;$('sSea').value=settings.sea??197}
-$('sSave').onclick=async()=>{if(!db)return;const d={keep:+$('sKeep').value||0,dep:$('sDep').value===''?50:+$('sDep').value,variants:$('sVar').value.trim(),hello:$('sHello').value.trim(),foot:$('sFoot').value.trim(),ship50:$('sShip50').value===''?50:+$('sShip50').value,pack:+$('sPack').value||0,feeLo:$('sFeeLo').value===''?50:+$('sFeeLo').value,feeHi:$('sFeeHi').value===''?100:+$('sFeeHi').value,sea:$('sSea').value===''?197:+$('sSea').value};try{await db.doc('settings/main').set(d);$('smsg').textContent='已儲存'}catch{$('smsg').textContent='儲存失敗'}setTimeout(()=>$('smsg').textContent='',3000)};
+$('sSave').onclick=async()=>{if(!db)return;const d={keep:+$('sKeep').value||0,dep:$('sDep').value===''?50:+$('sDep').value,variants:$('sVar').value.trim(),hello:$('sHello').value.trim(),foot:$('sFoot').value.trim(),ship50:$('sShip50').value===''?50:+$('sShip50').value,pack:+$('sPack').value||0,feeLo:$('sFeeLo').value===''?50:+$('sFeeLo').value,feeHi:$('sFeeHi').value===''?100:+$('sFeeHi').value,sea:$('sSea').value===''?197:+$('sSea').value};try{await db.doc('settings/main').set({...settings,...d,id:undefined});$('smsg').textContent='已儲存'}catch{$('smsg').textContent='儲存失敗'}setTimeout(()=>$('smsg').textContent='',3000)};
 
 /* boot */
 function boot(d){d=d||{};if(Array.isArray(d.cart))cart=d.cart;editingId=d.editingId||null;curCat=d.curCat||'';$('cust').value=d.cust||'';$('onote').value=d.note||'';$('odate').value=d.odate||iso();$('ptype').value=d.ptype||'未付款';$('paid').value=d.paid||'';renderCart();renderProducts();renderOrders();renderProdAdmin()}
@@ -897,9 +899,14 @@ const lpk=(o,l)=>l.pk||(o.packed?{id:'o:'+o.id,box:o.box,by:o.packedBy,at:o.pack
 function packCusts(){const m=new Map();
   orders.forEach(o=>{if(['已出貨','已完成'].includes(o.status))return;(o.items||[]).forEach((l,i)=>{const name=(o.customer||'').trim()||'（未填名稱）',k=name.toLowerCase();
     if(!m.has(k))m.set(k,{name,rows:[],first:o.created||0});const c=m.get(k);c.first=Math.min(c.first,o.created||0);c.rows.push({o,l,i,k:o.id+'|'+i,pk:lpk(o,l),arr:lineArr(l)})})});
-  return [...m.values()].map(c=>({...c,ready:c.rows.filter(r=>r.arr&&!r.pk),wait:c.rows.filter(r=>!r.arr&&!r.pk),packed:c.rows.filter(r=>r.pk&&!r.pk.shipped)})).sort((a,b)=>a.first-b.first)}
-const custBox=c=>{const o={items:c.ready.map(r=>r.l)};return guessBox(o)};
+  const KO=boxes.kOrder||[];return [...m.values()].map(c=>({...c,ready:c.rows.filter(r=>r.arr&&!r.pk),wait:c.rows.filter(r=>!r.arr&&!r.pk),packed:c.rows.filter(r=>r.pk&&!r.pk.shipped)})).sort((a,b)=>{const ia=KO.indexOf(a.name.toLowerCase()),ib=KO.indexOf(b.name.toLowerCase());if(ia<0&&ib<0)return a.first-b.first;if(ia<0)return -1;if(ib<0)return 1;return ia-ib})}
+const custLines=c=>[...c.ready,...c.wait.filter(r=>r.l.wm)].map(r=>r.l);/* 到貨的＋選了等待合併的，一起算紙箱 */
+const custBox=c=>guessBox({items:custLines(c)});
+const MERGE_DEF='您好~您的貨品到囉!請問您要等其他品項到達再寄出還是這批先寄出呢?';
+let kOpen=new Set();
+function waitGroups(c){const g=new Map();c.wait.forEach(r=>{const b=r.l.bid&&bById(r.l.bid);const k=b?b.id:'none';if(!g.has(k))g.set(k,{k,label:b?`${b.no}・${b.status}`:'還沒下單',rows:[]});g.get(k).rows.push(r)});return [...g.values()]}
 function renderPack(){setTimeout(()=>{try{renderLast()}catch{}});
+  $('kMsgSet').classList.toggle('hide',me.role!=='admin');if(document.activeElement!==$('kMsgT'))$('kMsgT').value=settings.mergeMsg||MERGE_DEF;
   const cs=packCusts(),todoC=cs.filter(c=>c.ready.length),need={小:0,中:0,大:0};todoC.forEach(c=>{const k=c.boxSel||custBox(c);need[BOXES.includes(k)?k:'中']++});
   const packs=new Set();cs.forEach(c=>c.packed.forEach(r=>packs.add(r.pk.id)));
   let cost=0;
@@ -914,17 +921,21 @@ function renderPack(){setTimeout(()=>{try{renderLast()}catch{}});
   if(q)list=list.filter(c=>c.name.toLowerCase().includes(q)||c.rows.some(r=>(lname(r.l)+r.l.variant).toLowerCase().includes(q)));
   const ln=(r,cls,tag)=>{const p=products.find(x=>x.id===r.l.pid);return `<div class="lnx" style="${cls}">${esc(lname(r.l))}${r.l.variant!=='單一款'?'（'+esc(r.l.variant)+'）':''}×${+r.l.qty}${p?.dims?.length?` <small>📐${esc(dimTxt(p.dims))}</small>`:''} ${tag}</div>`};
   const tm=t=>t?new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-  $('klist').innerHTML=list.length?list.map(c=>{const bx=custBox(c),f2=boxFit({items:c.ready.map(r=>r.l)}),notes=[...new Set(c.rows.map(r=>r.o.note).filter(Boolean))];
+  $('klist').innerHTML=list.length?list.map(c=>{const bx=custBox(c),f2=boxFit({items:custLines(c)}),mg=c.wait.filter(r=>r.l.wm),wg=waitGroups(c),open=kOpen.has(c.name),notes=[...new Set(c.rows.map(r=>r.o.note).filter(Boolean))];
     const pg=new Map();c.packed.forEach(r=>{if(!pg.has(r.pk.id))pg.set(r.pk.id,{pk:r.pk,rows:[]});pg.get(r.pk.id).rows.push(r)});
-    return `<div class="oc"><div class="top"><h3>${esc(c.name)}</h3><span class="meta">${c.ready.length?`<b style="color:var(--acc)">可以包 ${c.ready.reduce((a,r)=>a+(+r.l.qty||0),0)} 件</b>`:''}${c.wait.length?` · 還有 ${c.wait.reduce((a,r)=>a+(+r.l.qty||0),0)} 件沒到`:''}</span></div>
-<div class="it">${c.ready.map(r=>ln(r,'','<span class="bt s4">✓ 已到貨</span>')).join('')}${c.wait.map(r=>ln(r,'opacity:.45','<span class="bt">尚未抵達</span>'+btag(r.l))).join('')}</div>
+    return `<div class="oc"><div class="top"><h3>${esc(c.name)}</h3><span class="kord"><button type="button" data-kup="${esc(c.name)}" aria-label="往上移">↑</button><button type="button" data-kdn="${esc(c.name)}" aria-label="往下移">↓</button><button type="button" data-kbot="${esc(c.name)}">移到最下面</button></span></div><div class="meta">${c.ready.length?`<b style="color:var(--acc)">可以包 ${c.ready.reduce((a,r)=>a+(+r.l.qty||0),0)} 件</b>`:''}${c.wait.length?` · 還有 ${c.wait.reduce((a,r)=>a+(+r.l.qty||0),0)} 件沒到`:''}</div>
+<div class="it">${c.ready.map(r=>ln(r,'','<span class="bt s4">✓ 已到貨</span>')).join('')}${c.wait.map(r=>ln(r,'opacity:.45',(r.l.wm?'<span class="bt s2">⏳ 等待合併</span>':'<span class="bt">尚未抵達</span>')+btag(r.l))).join('')}</div>
+${c.wait.length?`<div class="pk">${c.ready.length?`<button data-kmsg="1" type="button">📣 通知合併</button>`:''}<button data-kwm="${esc(c.name)}" type="button">⏳ 等待合併${mg.length?`（${new Set(mg.map(r=>r.l.bid||'none')).size} 張單）`:''}</button></div>`:''}
+${open?`<div class="fin" style="background:var(--soft)"><b>要等哪幾張單一起寄？</b>（勾選的會一起算紙箱，沒勾的等到貨再算）${wg.map(g=>`<label class="sw" style="font-size:14px"><input type="checkbox" data-kwg="${esc(g.k)}"${g.rows.every(r=>r.l.wm)?' checked':''}> ${esc(g.label)}：${g.rows.map(r=>esc(lname(r.l))+(r.l.variant!=='單一款'?'（'+esc(r.l.variant)+'）':'')+'×'+(+r.l.qty)).join('、')}</label>`).join('')}<div class="pk"><button data-kwsave="${esc(c.name)}" class="p" type="button">儲存</button><button data-kwclose="${esc(c.name)}" type="button">取消</button></div></div>`:''}
 ${notes.length?`<div class="fin">備註：${notes.map(esc).join('；')}</div>`:''}
-${c.ready.length?`<div class="pk"><label for="kb-${esc(c.ready[0].k)}" style="color:var(--ink)">紙箱</label><select id="kb-${esc(c.ready[0].k)}" data-kbc="${esc(c.name)}">${BOXES.map(k=>`<option${k===bx?' selected':''}>${k}</option>`).join('')}</select><span class="meta">（${f2.box&&!f2.miss?(f2.over?'⚠️ 大箱可能放不下':'依官方尺寸建議'):'依件數和克數建議'}）</span>
-<button data-kpk="${esc(c.name)}" class="p">📦 包好這 ${c.ready.reduce((a,r)=>a+(+r.l.qty||0),0)} 件</button></div>${c.wait.length?'<div class="meta" style="margin-top:4px">還有商品沒到，可以先包到貨的，或等全部到齊再包。</div>':''}`:''}
+${c.ready.length?`<div class="pk"><label for="kb-${esc(c.ready[0].k)}" style="color:var(--ink)">紙箱</label><select id="kb-${esc(c.ready[0].k)}" data-kbc="${esc(c.name)}">${BOXES.map(k=>`<option${k===bx?' selected':''}>${k}</option>`).join('')}</select><span class="meta">（${f2.box&&!f2.miss?(f2.over?'⚠️ 大箱可能放不下':'依官方尺寸建議'):'依件數和克數建議'}${mg.length?`，含等待合併的 ${mg.reduce((a,r)=>a+(+r.l.qty||0),0)} 件一起算`:''}）</span>
+<button data-kpk="${esc(c.name)}" class="p">📦 包好這 ${c.ready.reduce((a,r)=>a+(+r.l.qty||0),0)} 件</button></div>${mg.length?'<div class="meta" style="margin-top:4px">⏳ 等待合併中：等那幾張單到了再一起包。紙箱已經用全部的商品算好了。</div>':c.wait.length?'<div class="meta" style="margin-top:4px">還有商品沒到，可以先包到貨的，或按「等待合併」等其他單到了一起寄。</div>':''}`:''}
 ${[...pg.values()].map(g=>`<div class="fin" style="background:var(--sage)">📦 已包好（${esc(g.pk.box||'')}箱）${g.rows.map(r=>esc(lname(r.l))+(r.l.variant!=='單一款'?'（'+esc(r.l.variant)+'）':'')+'×'+(+r.l.qty)).join('、')}<br><small>${esc(uname(g.pk.by))} ${tm(g.pk.at)}</small>
 <div class="pk"><button data-kship="${esc(g.pk.id)}" class="p">標記已寄出</button><button data-kun="${esc(g.pk.id)}" style="background:transparent;color:var(--acc)">取消包好</button></div></div>`).join('')}</div>`}).join(''):`<div class="empty">${f==='todo'?'目前沒有到貨可以包的商品 🎉（商品單在「集運」改成「已到貨」後就會出現在這裡）':'沒有符合的客人'}</div>`;
 }
 $('kf').onchange=renderPack;$('kq').oninput=renderPack;
+$('kMsgSave').onclick=async()=>{try{await db.doc('settings/main').update({mergeMsg:$('kMsgT').value.trim()||MERGE_DEF});settings.mergeMsg=$('kMsgT').value.trim()||MERGE_DEF;$('kMsgM').textContent='已儲存'}catch(err){$('kMsgM').textContent='儲存失敗：'+(err?.message||err)}setTimeout(()=>$('kMsgM').textContent='',2500)};
+$('kMsgReset').onclick=()=>{$('kMsgT').value=MERGE_DEF};
 $('bxAddM').onclick=()=>{const n=prompt('新增包材名稱（例如：緩衝袋、貼紙、填充紙）');if(!n||!n.trim())return;
   boxes.items=[...(boxes.items||[]),{id:'m'+Date.now().toString(36),name:n.trim(),size:'',price:0,stock:0}];renderPack();renderKp();$('bxMsg').textContent='填好規格、單價、庫存後按「儲存包材庫存」'};
 $('bxRows').addEventListener('click',async e=>{const b=e.target.closest('button[data-rmix]');if(!b)return;const ix=+b.dataset.rmix;
@@ -940,6 +951,16 @@ async function setLines(rows,fn){/* rows: {o,i}；fn(line)->new line；同時更
     const up={items,packed:allPk,box:lastPk?.box||null,packedBy:lastPk?.by||null,packedAt:lastPk?.at||null};if(allShip&&items.length&&!['已出貨','已完成'].includes(o.status)){up.status='已出貨';up.shippedBy=me.email;up.shippedAt=Date.now()}
     await db.doc('orders/'+oid).update(up)}}
 $('klist').onclick=async e=>{const b=e.target.closest('button');if(!b||!db)return;const cs=packCusts();
+  if(b.dataset.kup!=null||b.dataset.kdn!=null||b.dataset.kbot!=null){const shown=[...$('klist').querySelectorAll('button[data-kbot]')].map(x=>x.dataset.kbot.toLowerCase());
+    const all=cs.map(c=>c.name.toLowerCase());const name=(b.dataset.kup??b.dataset.kdn??b.dataset.kbot).toLowerCase();let ord=[...all];const i=ord.indexOf(name);
+    if(b.dataset.kbot!=null){ord.splice(i,1);ord.push(name)}else{const vi=shown.indexOf(name),nb=shown[vi+(b.dataset.kup!=null?-1:1)];if(nb==null)return;const j=ord.indexOf(nb);ord[i]=nb;ord[j]=name}
+    boxes={...boxes,kOrder:ord};renderPack();try{await db.doc('boxes/main').set({...BDEF,...boxes,_meta:undefined,kOrder:ord})}catch(err){alert('儲存失敗：'+(err?.message||err))}return}
+  if(b.dataset.kmsg){const t=settings.mergeMsg||MERGE_DEF;try{await navigator.clipboard.writeText(t);b.textContent='✓ 已複製通知'}catch{prompt('複製這段文字：',t)}setTimeout(()=>{b.textContent='📣 通知合併'},2000);return}
+  if(b.dataset.kwm!=null){kOpen.has(b.dataset.kwm)?kOpen.delete(b.dataset.kwm):kOpen.add(b.dataset.kwm);renderPack();return}
+  if(b.dataset.kwclose!=null){kOpen.delete(b.dataset.kwclose);renderPack();return}
+  if(b.dataset.kwsave!=null){const c=cs.find(x=>x.name===b.dataset.kwsave);if(!c)return;const box=b.closest('.fin');const on=new Set([...box.querySelectorAll('input[data-kwg]')].filter(i=>i.checked).map(i=>i.dataset.kwg));
+    b.disabled=true;try{const yes=c.wait.filter(r=>on.has(r.l.bid&&bById(r.l.bid)?r.l.bid:'none')),no=c.wait.filter(r=>!yes.includes(r));
+      if(yes.length)await setLines(yes,l=>({...l,wm:true}));if(no.length)await setLines(no,l=>{const {wm,...x}=l;return x});kOpen.delete(c.name)}catch(err){alert('儲存失敗：'+(err?.message||err))}renderPack();return}
   try{
     if(b.dataset.kpk!=null){const c=cs.find(x=>x.name===b.dataset.kpk);if(!c?.ready.length)return;const bx=b.closest('.oc').querySelector('select[data-kbc]').value;b.disabled=true;
       const pk={id:'p'+Date.now().toString(36),box:bx,boxCost:+((boxes[bx]||BDEF[bx]).price)||0,by:me.email,at:Date.now()};
@@ -1436,7 +1457,7 @@ function startData(){
     renderProducts();renderProdAdmin();renderCart();renderOrders();renderPack();if(typeof renderWait==='function')try{renderWait()}catch{};status();if(loaded.p&&loaded.o)clearTimeout(timer)},e=>{$('status').textContent='商品讀取失敗'});
   db.collection('orders').onSnapshot(s=>{const all=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));orders=all.filter(o=>!o.internal);intOrders=all.filter(o=>o.internal);if($('hdlg').open)setTimeout(()=>{try{hRender()}catch{}});if(!s.metadata.fromCache)loaded.o=1;renderOrders();renderPack();renderShip();renderWait();try{renderVendors();renderProdAdmin()}catch{};status();if(loaded.p&&loaded.o)clearTimeout(timer)},e=>{$('status').textContent='訂單讀取失敗'});
   db.doc('settings/main').onSnapshot(s=>{if(s.exists)settings={...DEF,...s.data()};if(!s.metadata.fromCache)loaded.s=1;fillSettings();renderCart();status()},()=>{loaded.s=1;status()});
-  db.doc('boxes/main').onSnapshot(s=>{const d=s.exists?s.data():{};boxes={_meta:{_at:d._at,_by:d._by},items:Array.isArray(d.items)?d.items:JSON.parse(JSON.stringify(DEF_ITEMS))};BOXES.forEach(k=>boxes[k]={...BDEF[k],...(d[k]||{})});renderPack();renderShip()});
+  db.doc('boxes/main').onSnapshot(s=>{const d=s.exists?s.data():{};boxes={_meta:{_at:d._at,_by:d._by},kOrder:Array.isArray(d.kOrder)?d.kOrder:[],items:Array.isArray(d.items)?d.items:JSON.parse(JSON.stringify(DEF_ITEMS))};BOXES.forEach(k=>boxes[k]={...BDEF[k],...(d[k]||{})});renderPack();renderShip()});
   db.collection('batches').onSnapshot(s=>{batches=s.docs.map(d=>({id:d.id,...d.data()}));renderShip();renderOrders();renderPack();renderWait();try{renderProdAdmin()}catch{}});
   db.collection('ships').onSnapshot(s=>{ships=s.docs.map(d=>({id:d.id,...d.data()}));renderShips();renderShip()});
   db.collection('fund').onSnapshot(s=>{fundItems=s.docs.map(d=>({id:d.id,...d.data()}));renderShip()});
