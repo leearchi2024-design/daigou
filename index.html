@@ -323,16 +323,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <p style="font-size:13px;color:var(--mute);margin:0 0 8px">每張單預收的「運費＋包材費」存進這裡；集運單的運費、包材、其他收費和紙箱都從這裡扣，直接顯示剩餘資金。</p>
 <div class="sum" id="gSum"></div>
 <div class="fin" id="gDet" style="font-size:14px;background:var(--soft);border-radius:10px;padding:8px 12px;margin-top:8px;white-space:pre-line"></div>
-<details><summary>其他包材支出（氣泡紙、膠帶、貼紙…）</summary>
-<div class="row" style="margin-top:8px">
-<div><label for="gItem">項目</label><input id="gItem" placeholder="例如：氣泡紙一捲"></div>
-<div><label for="gAmt">金額</label><input id="gAmt" type="number" inputmode="numeric" min="0"></div>
-<div><label for="gDate">日期</label><input id="gDate" type="date"></div>
-<button id="gAdd" class="p" style="flex:0 0 auto">記一筆</button>
-</div>
-<p id="gMsg" style="font-size:14px;color:var(--mute);margin:4px 0 0"></p>
-<div id="gList" class="gl"></div>
-</details>
+<p style="font-size:13px;color:var(--mute);margin:8px 0 0">買紙箱、氣泡紙、膠帶等包材，請到「包貨」頁的「包材採購」記錄。</p>
 </div>
 <div class="set" style="margin-top:16px">
 <div class="row" style="align-items:center"><h2 style="margin:0;flex:1">集運單（合包出貨）</h2><button id="xAdd" class="p" style="flex:0 0 auto">＋ 新增集運單</button></div>
@@ -354,6 +345,23 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <table class="bx"><thead><tr><th>紙箱</th><th>尺寸 cm</th><th>單價</th><th>庫存</th><th>要用</th><th>要訂</th></tr></thead><tbody id="bxRows"></tbody></table>
 <p style="font-size:13px;color:var(--mute);margin:8px 0">「要用」＝ 待包貨的單需要幾個；「要訂」＝ 要用 − 庫存。勾「已包好」會自動從庫存扣掉一個箱子。</p>
 <div class="row"><button id="bxSave" class="p" style="flex:0 0 auto">儲存紙箱資料</button><span id="bxMsg" style="font-size:14px;color:var(--mute)"></span></div><div id="bxStp"></div>
+</div>
+<div class="set" style="margin-top:12px">
+<h2>包材採購</h2>
+<p style="font-size:13px;color:var(--mute);margin:0 0 8px">買紙箱、氣泡紙、膠帶…記在這裡，從「包材運費經費」扣。買紙箱會自動加到上面的紙箱庫存。</p>
+<div class="sum" id="kFund"></div>
+<div class="row" style="margin-top:8px">
+<div><label for="kpDate">日期</label><input id="kpDate" type="date"></div>
+<div><label for="kpItem">項目</label><select id="kpItem"><option value="小">小箱</option><option value="中">中箱</option><option value="大">大箱</option><option value="氣泡紙">氣泡紙</option><option value="膠帶">膠帶</option><option value="其他">其他（自己填）</option></select></div>
+</div>
+<div class="row">
+<div id="kpNameW" class="hide"><label for="kpName">名稱</label><input id="kpName" placeholder="例如：貼紙、緩衝袋"></div>
+<div><label for="kpQty">數量</label><input id="kpQty" type="number" inputmode="numeric" min="1" value="1"></div>
+<div><label for="kpAmt">總金額</label><input id="kpAmt" type="number" inputmode="numeric" min="0"></div>
+<div><label for="kpVen">包材商</label><select id="kpVen"></select></div>
+</div>
+<div class="row"><button id="kpAdd" class="p" style="flex:0 0 auto">記一筆採購</button><span id="kpMsg" style="font-size:14px;color:var(--mute)"></span></div>
+<div id="kpList" class="gl"></div>
 </div>
 <div class="row" style="margin-top:12px">
 <div><label for="kf">顯示</label><select id="kf"><option value="todo">待包貨（已付款、還沒包）</option><option value="done">已包好、還沒出貨</option><option value="all">全部已付款／已出貨</option></select></div>
@@ -954,12 +962,12 @@ function fund(){
   let shipT=0,packT=0;orders.forEach(o=>{shipT+=ofin(o).ship;inc=shipT;
     if(o.packed){boxN++;boxC+=+(o.boxCost??(boxes[o.box]||BDEF[o.box]||{}).price)||0}});
   const intl=batches.reduce((a,b)=>a+(+b.intl||0),0)+ships.reduce((a,x)=>a+(+x.intl||0),0),xpack=ships.reduce((a,x)=>a+(+x.pack||0),0),extra=batches.reduce((a,b)=>a+(+b.extra||0),0)+ships.reduce((a,x)=>a+(+x.other||0),0),other=fundItems.reduce((a,x)=>a+(+x.amt||0),0);
-  const out=boxC+intl+xpack+extra+other;return{inc,pend,shipT,packT,boxN,boxC,intl,xpack,extra,other,out,bal:inc-out}}
+  const out=intl+xpack+extra+other;return{inc,pend,shipT,packT,boxN,boxC,intl,xpack,extra,other,out,bal:inc-out}}
 function renderShip(){setTimeout(()=>{try{renderLast();renderShips()}catch{}});
   const F=fund();
   $('gSum').innerHTML=`<div>包材運費經費<b>${money(F.inc)}</b><small style="color:var(--mute);font-size:12px">所有訂單的運費＋包材（跟訂單頁一樣）</small></div><div>已支出<b>${money(F.out)}</b><small style="color:var(--mute);font-size:12px">運費／包材／其他收費</small></div><div>剩餘資金<b style="color:${F.bal<0?'#b4534d':'var(--acc)'}">${money(F.bal)}</b>${F.bal<0?'<small style="color:#b4534d;font-size:12px">經費不夠付了</small>':''}</div>`;
-  $('gDet').textContent=`支出明細：國際運費 ${money(F.intl)} · 集運包材 ${money(F.xpack)} · 其他收費 ${money(F.extra)} · 台灣出貨紙箱 ${F.boxN} 個 ${money(F.boxC)} · 其他包材 ${money(F.other)}`;
-  $('gList').innerHTML=[...fundItems].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(x=>`<div><span>${esc(x.date)} ${esc(x.item)}<br><small style="color:var(--mute)">${esc(uname(x._by||x.by))}</small></span><span>${money(x.amt)}<button data-gx="${esc(x.id)}">${delArm===x.id?'確認刪除？':'刪除'}</button></span></div>`).join('');
+  $('gDet').textContent=`支出明細：國際運費 ${money(F.intl)} · 集運包材 ${money(F.xpack)} · 其他收費 ${money(F.extra)} · 包材採購 ${money(F.other)}（已用紙箱 ${F.boxN} 個）`;
+  renderKp();
   const f=$('hf').value;
   const bcard=(b,ship)=>{
     const ls=[];ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(l.bid===b.id)ls.push({o,l})}));
@@ -981,12 +989,27 @@ ${b.twd?(()=>{const e=bEst(b.id),sym=b.cur==='JPY'?'¥':'₩';return `<div class
   $('sList').innerHTML=L2.length?L2.map(b=>bcard(b,true)).join(''):`<div class="empty">${batches.some(inShipOf)?'沒有符合的商品單':'還沒有送去集運的商品單。到「成立訂單」按「🚚 去集運」。'}</div>`;
 }
 $('hf').onchange=renderShip;
-$('gDate').value=iso();
-$('gAdd').onclick=async()=>{const item=$('gItem').value.trim(),amt=+$('gAmt').value;if(!item||!amt){$('gMsg').textContent='請填項目和金額';return}
-  try{await db.collection('fund').add({item,amt,date:$('gDate').value||iso(),by:me.email,created:Date.now()});$('gItem').value='';$('gAmt').value='';$('gMsg').textContent='已記下'}catch(err){$('gMsg').textContent='儲存失敗：'+(err?.message||err)}
-  setTimeout(()=>$('gMsg').textContent='',2500)};
-$('gList').onclick=async e=>{const b=e.target.closest('button[data-gx]');if(!b)return;
-  if(delArm===b.dataset.gx){try{await db.doc('fund/'+b.dataset.gx).delete()}catch{}delArm=null}else{delArm=b.dataset.gx;setTimeout(()=>{delArm=null;renderShip()},3000)}renderShip()};
+/* ---------- 包材採購（包貨頁） ---------- */
+function renderKp(){const F=fund();
+  $('kFund').innerHTML=`<div>包材運費經費<b>${money(F.inc)}</b></div><div>已支出<b>${money(F.out)}</b></div><div>剩餘資金<b style="color:${F.bal<0?'#b4534d':'var(--acc)'}">${money(F.bal)}</b></div><div>包材採購合計<b>${money(F.other)}</b></div>`;
+  $('kpVen').innerHTML='<option value="">（未選）</option>'+vendors.filter(v=>v.type==='包材商').map(v=>`<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
+  $('kpList').innerHTML=[...fundItems].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0)).map(x=>{const v=vendors.find(y=>y.id===x.ven);
+    return `<div><span>${esc(x.date)} ${esc(x.item)}${x.qty?' ×'+(+x.qty):''}<br><small style="color:var(--mute)">${[v?.name,uname(x._by||x.by)].filter(Boolean).map(esc).join(' · ')}</small></span><span>${money(x.amt)}${me.role==='admin'?`<button data-gx="${esc(x.id)}">${delArm===x.id?'確認刪除？':'刪除'}</button>`:''}</span></div>`}).join('')||'<div><span style="color:var(--mute)">還沒有採購紀錄</span></div>'}
+$('kpDate').value=iso();
+const kpBox=()=>BOXES.includes($('kpItem').value);
+$('kpItem').onchange=()=>{$('kpNameW').classList.toggle('hide',$('kpItem').value!=='其他');kpSug()};
+function kpSug(){if(kpBox()&&!$('kpAmt').dataset.touched){const b=boxes[$('kpItem').value]||BDEF[$('kpItem').value];$('kpAmt').value=(+b.price||0)*(+$('kpQty').value||0)||''}}
+$('kpQty').addEventListener('input',kpSug);$('kpAmt').addEventListener('input',()=>{$('kpAmt').dataset.touched=$('kpAmt').value?'1':''});
+$('kpAdd').onclick=async()=>{const k=$('kpItem').value,box=kpBox(),qty=Math.floor(+$('kpQty').value)||0,amt=+$('kpAmt').value||0;
+  const item=box?`${k}箱（${(boxes[k]||BDEF[k]).size}）`:k==='其他'?$('kpName').value.trim():k;
+  if(!item||!amt){$('kpMsg').textContent='請填項目和金額';return}if(box&&!qty){$('kpMsg').textContent='紙箱要填數量';return}
+  $('kpAdd').disabled=true;
+  try{await db.collection('fund').add({item,qty:qty||null,amt,box:box?k:null,ven:$('kpVen').value||null,date:$('kpDate').value||iso(),by:me.email,created:Date.now()});
+    if(box)await bumpStock(k,qty);
+    $('kpQty').value=1;$('kpAmt').value='';$('kpAmt').dataset.touched='';$('kpName').value='';kpSug();$('kpMsg').textContent=box?`已記下，${k}箱庫存 +${qty}`:'已記下'}catch(err){$('kpMsg').textContent='儲存失敗：'+(err?.message||err)}
+  $('kpAdd').disabled=false;setTimeout(()=>$('kpMsg').textContent='',3000)};
+$('kpList').onclick=async e=>{const b=e.target.closest('button[data-gx]');if(!b)return;
+  if(delArm===b.dataset.gx){const x=fundItems.find(y=>y.id===b.dataset.gx);try{await db.doc('fund/'+b.dataset.gx).delete();if(x?.box&&x.qty)await bumpStock(x.box,-x.qty)}catch{}delArm=null}else{delArm=b.dataset.gx;setTimeout(()=>{delArm=null;renderKp()},3000)}renderKp()};
 $('sList').onchange=e=>$('hList').onchange(e);$('sList').onclick=e=>$('hList').onclick(e);
 $('hList').onchange=async e=>{const s=e.target.closest('select[data-hs]');if(!s)return;const b=bById(s.dataset.hs);
   try{await db.doc('batches/'+b.id).update({status:s.value,stAt:{...(b.stAt||{}),[s.value]:Date.now()}})}catch(err){alert('儲存失敗：'+(err?.message||err));renderShip()}};
@@ -1109,10 +1132,10 @@ $('xlAll').onclick=async()=>{const btn=$('xlAll');btn.disabled=true;$('xlMsg').t
       batches.map(b=>{let n=0;const cs=new Set();ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(l.bid===b.id){n+=+l.qty||0;if(!o.internal)cs.add(o.customer)}}));return{no:b.no,trk:b.trk||'',kg:Math.round(bKg(b)*100)/100||null,date:b.date,ch:b.ch,st:b.status,ins:inShipOf(b)?'是':'否',cur:b.cur,fx:b.fx,rate:b.rate,fee:b.fee,twd:b.twd,n,c:cs.size,note:b.note}}));
     sheet('集運單',[['集運單號','no',16],['出貨日期','date',12],['最終秤重kg','kg',11],['狀況','st',9],['商品單','bs',30],['國際運費','intl',10,M],['包材費','pack',9,M],['其他收費','other',9,M],['其他說明','on',20],['合計','tot',10,M],['備註','note',24]],
       ships.map(x=>({no:x.no,date:x.date,kg:x.kg||null,st:x.status,bs:(x.bids||[]).map(id=>bById(id)?.no).filter(Boolean).join('、'),intl:x.intl,pack:x.pack,other:x.other,on:x.oNote,tot:xCost(x),note:x.note})));
-    sheet('其他包材支出',[['日期','date',12],['項目','item',30],['金額','amt',10,M],['記錄人','by',10]],fundItems.map(x=>({date:x.date,item:x.item,amt:x.amt,by:uname(x._by||x.by)})));
+    sheet('包材採購',[['日期','date',12],['項目','item',30],['數量','qty',6],['金額','amt',10,M],['包材商','ven',16],['記錄人','by',10]],fundItems.map(x=>({date:x.date,item:x.item,qty:x.qty,amt:x.amt,ven:vendors.find(v=>v.id===x.ven)?.name||'',by:uname(x._by||x.by)})));
     sheet('聯絡本',[['類型','type',8],['稱呼／名稱','name',20],['姓名／聯絡人','who',14],['電話','tel',14],['LINE／IG','line',16],['會員編號','mem',12],['地址／門市','addr',30],['網址','url',30],['費用','price',24],['備註','note',24]],
       vendors.map(v=>({type:v.type,name:v.name,who:v.who,tel:v.tel,line:v.line,mem:v.mem,addr:v.addr,url:v.url,price:v.price,note:v.note})));
-    const F=fund();sheet('經費摘要',[['項目','k',24],['金額','v',12,M]],[{k:'包材運費經費（運費＋包材）',v:F.inc},{k:'國際運費',v:F.intl},{k:'集運包材',v:F.xpack},{k:'其他收費',v:F.extra},{k:'台灣出貨紙箱',v:F.boxC},{k:'其他包材',v:F.other},{k:'已支出合計',v:F.out},{k:'剩餘資金',v:F.bal}]);
+    const F=fund();sheet('經費摘要',[['項目','k',24],['金額','v',12,M]],[{k:'包材運費經費（運費＋包材）',v:F.inc},{k:'國際運費',v:F.intl},{k:'集運包材',v:F.xpack},{k:'其他收費',v:F.extra},{k:'包材採購',v:F.other},{k:'已支出合計',v:F.out},{k:'剩餘資金',v:F.bal}]);
     await saveWB(wb,`代購資料紀錄_${today().replace(/\//g,'')}.xlsx`);$('xlMsg').textContent=`✓ 已匯出資料紀錄（${ol.length} 筆訂單明細、${products.length} 個商品、${batches.length} 張商品單）`}
   catch(err){$('xlMsg').textContent='匯出失敗：'+(err?.message||err)}btn.disabled=false};
 
@@ -1304,7 +1327,7 @@ $('vDel').onclick=async()=>{if(!editV)return;if(!vDelArm){vDelArm=true;$('vDel')
   try{await db.doc('vendors/'+editV.id).delete();$('vdlg').close()}catch(err){$('vMsg').textContent='刪除失敗：'+(err?.message||err)}};
 
 function renderLast(){
-  const C=[['訂單',orders,o=>o.customer],['商品',products,p=>p.name],['商品單',batches,b=>b.no],['工作',tasks,t=>t.title],['聯絡本',vendors,v=>v.name],['資金',fundItems,x=>x.item]];
+  const C=[['訂單',orders,o=>o.customer],['商品',products,p=>p.name],['商品單',batches,b=>b.no],['工作',tasks,t=>t.title],['聯絡本',vendors,v=>v.name],['包材採購',fundItems,x=>x.item]];
   if(me.role!=='admin')C.splice(0,3,['訂單',orders,o=>o.customer]);
   let best=null;C.forEach(([k,arr,nm])=>arr.forEach(x=>{if((x._at||0)>(best?.x._at||0))best={k,x,nm}}));
   if(boxes._meta?._at>(best?.x._at||0))best={k:'紙箱',x:boxes._meta,nm:()=>''};
@@ -1374,7 +1397,7 @@ function startData(){
   db.collection('ships').onSnapshot(s=>{ships=s.docs.map(d=>({id:d.id,...d.data()}));renderShips();renderShip()});
   db.collection('fund').onSnapshot(s=>{fundItems=s.docs.map(d=>({id:d.id,...d.data()}));renderShip()});
   db.collection('tasks').onSnapshot(s=>{tasks=s.docs.map(d=>({id:d.id,...d.data()}));renderTasks()});
-  db.collection('vendors').onSnapshot(s=>{vendors=s.docs.map(d=>({id:d.id,...d.data()}));renderVendors();renderShip();custList()});
+  db.collection('vendors').onSnapshot(s=>{vendors=s.docs.map(d=>({id:d.id,...d.data()}));renderVendors();renderShip();custList();try{renderKp()}catch{}});
 }
 function showLogin(on){$('login').classList.toggle('hide',!on);if(on)setTimeout(()=>$('lEmail').focus(),50)}
 $('lf').onsubmit=async e=>{e.preventDefault();$('lMsg').textContent='';$('lBtn').disabled=true;
