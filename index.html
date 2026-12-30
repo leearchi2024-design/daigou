@@ -173,6 +173,12 @@ pre.mx{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:12px
 <section id="v-list" class="hide">
 <div class="sum" id="osum"></div>
 <div class="seg" id="oseg" role="group" aria-label="訂單分類" style="margin-top:12px;background:var(--soft)"><button type="button" data-o="o" aria-pressed="true">客人訂單（還沒成立）</button><button type="button" data-o="w" aria-pressed="false">待下單商品（合併下單）</button></div>
+<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+<button id="xlTrack" type="button" style="flex:0 0 auto">📥 匯出貨況表（給客人查詢）</button>
+<button id="xlAll" type="button" style="flex:0 0 auto">🗂 匯出資料紀錄</button>
+<label class="sw" style="font-size:13px;flex:0 0 auto"><input type="checkbox" id="xlDone"> 包含已完成的訂單</label>
+</div>
+<p id="xlMsg" class="cmsg" style="margin:4px 0 0"></p>
 <div id="oPane">
 <div class="row" style="margin-top:12px">
 <div><label for="oq">搜尋客人</label><input id="oq" type="search" placeholder="名稱或商品"></div>
@@ -1017,6 +1023,76 @@ $('hform').onsubmit=async e=>{e.preventDefault();const no=$('hNo').value.trim();
 $('hDel').onclick=async()=>{if(!editB)return;if(!hDelArm){hDelArm=true;$('hDel').textContent='再按一次確認刪除（商品會變回「還沒下單」）';return}
   try{for(const o of ALLO()){if((o.items||[]).some(l=>l.bid===editB.id))await db.doc('orders/'+o.id).update({items:o.items.map(l=>{if(l.bid!==editB.id)return l;const {bid,...r}=l;return r})})}
     await db.doc('batches/'+editB.id).delete();$('hdlg').close()}catch(err){$('hMsg').textContent='刪除失敗：'+(err?.message||err)}};
+
+/* ---------- 匯出 Excel ---------- */
+let _xl=null;
+function loadXL(){if(window.ExcelJS)return Promise.resolve(window.ExcelJS);if(_xl)return _xl;
+  _xl=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';s.onload=()=>ok(window.ExcelJS);s.onerror=()=>{_xl=null;no(new Error('Excel 工具載入失敗，請確認網路後再試'))};document.head.appendChild(s)});return _xl}
+async function saveWB(wb,name){const buf=await wb.xlsx.writeBuffer();const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+const TRK_ST=['購買中','已購買','抵達韓國集運倉','韓國端出貨中','已抵台-尚未寄貨','已寄出','已抵達取件門市','已取件','預購'];
+function trkStatus(o,l){if(o.status==='已完成')return'已取件';if(o.status==='已出貨')return'已寄出';
+  if(l.stock)return'已抵台-尚未寄貨';const b=l.bid&&bById(l.bid);
+  if(!b)return okindOf(o)==='pre'?'預購':'購買中';
+  return {已下單:'已購買',已入倉:'抵達韓國集運倉',已出倉:'韓國端出貨中',已到貨:'已抵台-尚未寄貨'}[b.status]||'已購買'}
+function payWay(o){if(o.internal)return'尚未付款';const y=opay(o);if(!y.paid)return'尚未付款';return y.paid>=y.full?'匯款/全款':'匯款/訂金'}
+$('xlTrack').onclick=async()=>{const btn=$('xlTrack');btn.disabled=true;$('xlMsg').textContent='產生中…';
+  try{const X=await loadXL();const inc=$('xlDone').checked;
+    const src=ALLO().filter(o=>inc||o.status!=='已完成');
+    /* 每位客人 → 依商品單號（沒有單號的依狀況）分成一列 */
+    const cm=new Map();src.forEach(o=>{const name=o.internal?'（庫存）':((o.customer||'').trim()||'（未填名稱）');const k=name.toLowerCase();if(!cm.has(k))cm.set(k,{name,orders:[],first:o.created||0});const c=cm.get(k);c.orders.push(o);c.first=Math.min(c.first,o.created||0)});
+    const custs=[...cm.values()].sort((a,b)=>(a.name==='（庫存）')-(b.name==='（庫存）')||a.first-b.first);
+    const wb=new X.Workbook();const now=new Date();const ws=wb.addWorksheet(`${now.getFullYear()}-${now.getMonth()+1}月`,{views:[{state:'frozen',xSplit:1,ySplit:1}]});
+    const H=['購買人','購買內容','貨物狀態','物流編號','付款方式','單筆總額\n（依訂單號分類）','多單合併總金額','已付金額','匯款後五碼','張貼日期','備註','賣貨便','第 1 欄','箱號'];
+    ws.addRow(H);const W=[22.6,36.4,20.1,14,13,22.9,24.2,22.6,12,16.4,37.5,24.5,10,10];W.forEach((w,i)=>ws.getColumn(i+1).width=w);
+    ws.getRow(1).eachCell(c=>{c.alignment={horizontal:'left',vertical:'middle',wrapText:true};c.font={bold:true}});ws.getRow(1).height=34;
+    let r=2,alt=false;
+    custs.forEach(c=>{const groups=new Map();
+      c.orders.slice().sort((a,b)=>(a.created||0)-(b.created||0)).forEach(o=>(o.items||[]).forEach(l=>{const b=l.bid&&bById(l.bid);const key=b?'b:'+b.id:(l.stock?'stock':'none:'+(okindOf(o)||'n'));
+        if(!groups.has(key))groups.set(key,{no:b?.no||'',lines:[],orders:new Set(),o,created:b?.created||o.created||0});const g=groups.get(key);g.lines.push({o,l});g.orders.add(o)}));
+      const gs=[...groups.values()].sort((a,b)=>(a.no?0:1)-(b.no?0:1)||a.created-b.created);if(!gs.length)return;
+      const start=r;let paid=0;const banks=new Set();let due=0,over=0;
+      c.orders.forEach(o=>{if(o.internal)return;const y=opay(o);paid+=y.paid;due+=y.due;if(!o.refunded)over+=y.over;if(o.bank)banks.add(o.bank)});
+      gs.forEach((g,i)=>{const mg=new Map();g.lines.forEach(({o,l})=>{const pre=okindOf(o)==='pre'&&!l.bid?'預購：':'';const k=pre+lname(l)+'|'+(l.variant||'');if(!mg.has(k))mg.set(k,{t:pre+lname(l),v:l.variant,q:0});mg.get(k).q+=+l.qty||0});
+        const content=[...mg.values()].map(x=>`${x.t}${x.v&&x.v!=='單一款'?'（'+x.v+'*'+x.q+'）':'*'+x.q}`).join('\n');
+        const amt=g.lines.reduce((a,{o,l})=>a+(o.internal?vprice(products.find(x=>x.id===(l.sid||l.pid+'-stock'))||products.find(x=>x.id===l.pid),l.variant):(+l.price||0))*(+l.qty||0),0);
+        const o0=g.lines[0].o;const box=[...g.orders].map(o=>o.packed&&o.box?o.box+'箱':'').filter(Boolean).join('、');
+        const row=ws.addRow([i?'同上':c.name,content,trkStatus(o0,g.lines[0].l),g.no,payWay(o0),amt,null,null,null,null,null,null,null,box]);
+        row.alignment={vertical:'top',wrapText:true};row.getCell(6).numFmt='#,##0';
+        if(i)row.getCell(1).font={color:{argb:'FFB7B7B7'}};r++});
+      const last=ws.getRow(r-1),n=gs.length;
+      if(c.name!=='（庫存）'){
+        if(n>1){last.getCell(7).value={formula:`SUM(F${start}:F${r-1})`};last.getCell(7).numFmt='#,##0'}
+        last.getCell(8).value=paid||null;last.getCell(8).numFmt='#,##0';last.getCell(9).value=banks.size?[...banks].join('、'):null;
+        const tot=n>1?`G${r-1}`:`F${r-1}`;
+        last.getCell(11).value=over>0?`內退${over}`:(paid?{formula:`${tot}-H${r-1}`}:null);if(over<=0&&paid)last.getCell(11).numFmt='#,##0';
+        last.getCell(11).font={color:{argb:'FFFF0000'}}}
+      for(let i=start;i<r;i++){ws.getRow(i).eachCell({includeEmpty:true},(cell,col)=>{if(col<=14&&alt)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF3F3F3'}}});ws.getRow(i).getCell(4).font={color:{argb:'FF434343'}}}
+      alt=!alt});
+    const last=Math.max(r-1,2);
+    ws.dataValidations.add(`C2:C${last}`,{type:'list',allowBlank:true,formulae:['"'+TRK_ST.join(',')+'"']});
+    ws.dataValidations.add(`E2:E${last}`,{type:'list',allowBlank:true,formulae:['"貨付,匯款/全款,匯款/訂金,尚未付款"']});
+    ws.dataValidations.add(`L2:L${last}`,{type:'list',allowBlank:true,formulae:['"賣場已開立,已下單"']});
+    await saveWB(wb,`TANTANの貨況追蹤表_${today().replace(/\//g,'')}.xlsx`);
+    $('xlMsg').textContent=`✓ 已匯出 ${custs.length} 位購買人的貨況表`}catch(err){$('xlMsg').textContent='匯出失敗：'+(err?.message||err)}btn.disabled=false};
+$('xlAll').onclick=async()=>{const btn=$('xlAll');btn.disabled=true;$('xlMsg').textContent='產生中…';
+  try{const X=await loadXL();const wb=new X.Workbook();
+    const sheet=(name,cols,rows)=>{const ws=wb.addWorksheet(name,{views:[{state:'frozen',ySplit:1}]});ws.columns=cols.map(([h,k,w,f])=>({header:h,key:k,width:w||14,style:f?{numFmt:f}:{}}));rows.forEach(x=>ws.addRow(x));ws.getRow(1).font={bold:true};ws.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEFE7E4'}};ws.autoFilter={from:'A1',to:{row:1,column:cols.length}};ws.eachRow((row,i)=>{if(i>1)row.alignment={vertical:'top',wrapText:true}});return ws};
+    const M='#,##0',dt=t=>t?new Date(t):null,DF='yyyy/mm/dd hh:mm';
+    const ol=[];ALLO().forEach(o=>{const y=opay(o);(o.items||[]).forEach((l,i)=>{const b=l.bid&&bById(l.bid);ol.push({cust:o.internal?'（庫存進貨）':o.customer,date:o.date,kind:o.internal?'庫存進貨':({pre:'預購',stock:'庫存'}[okindOf(o)]||'一般'),name:lname(l),v:l.variant,q:+l.qty||0,price:+l.price||0,sub:(+l.price||0)*(+l.qty||0),cost:lineActual(l).v,ship:lship(l)*(+l.qty||0),batch:b?.no||'',bst:b?.status||(l.stock?'庫存現貨':'還沒下單'),track:trkStatus(o,l),st:o.status,pay:i?'':payWay(o),paid:i?null:y.paid,due:i?null:y.due,over:i?null:y.over,bank:i?'':(o.bank||''),note:i?'':(o.note||''),box:o.packed?(o.box||''):'',upd:dt(o._at),by:uname(o._by)})})});
+    sheet('訂單明細',[['訂購人','cust',18],['下單日期','date',12],['類型','kind',8],['商品','name',30],['角色','v',10],['數量','q',6],['單價','price',8,M],['小計','sub',9,M],['成本','cost',9,M],['韓端運費','ship',9,M],['商品單號','batch',14],['商品單狀況','bst',11],['貨物狀態','track',16],['訂單狀態','st',9],['付款方式','pay',11],['已付','paid',9,M],['未付','due',9,M],['多付要內退','over',10,M],['後五碼','bank',9],['備註','note',24],['紙箱','box',6],['最後更新','upd',16,DF],['更新人','by',10]],ol);
+    sheet('商品',[['商品','name',30],['類型','kind',8],['通路','ch',20],['售價','price',8,M],['官網原價','orig',12],['台幣原價','twd',9,M],['克數','wt',7],['尺寸','size',12],['運費','ship',7,M],['代購費','fee',7,M],['包材','pack',7,M],['角色','vars',30],['售罄','so',24],['庫存','stk',16],['上架','listed',6],['官網連結','url',40]],
+      products.map(p=>({name:p.name,kind:{pre:'預購',stock:'庫存'}[pkind(p)]||'一般',ch:p.channel,price:+p.price||0,orig:p.origPrice,twd:p.twd,wt:p.weight,size:p.size||'',ship:p.shipFee,fee:p.fee,pack:p.pack,vars:(p.variants||[]).join(','),so:(p.soldOut||[]).join(','),stk:pkind(p)==='stock'?stockTxt(p):'',listed:p.listed?'是':'否',url:p.url})));
+    sheet('商品單',[['商品單號','no',16],['下單日期','date',12],['通路','ch',20],['狀況','st',9],['在集運','ins',8],['幣別','cur',6],['外幣金額','fx',11,M],['刷卡匯率','rate',9],['手續費','fee',8,M],['台幣實付','twd',10,M],['件數','n',6],['客人數','c',7],['備註','note',24]],
+      batches.map(b=>{let n=0;const cs=new Set();ALLO().forEach(o=>(o.items||[]).forEach(l=>{if(l.bid===b.id){n+=+l.qty||0;if(!o.internal)cs.add(o.customer)}}));return{no:b.no,date:b.date,ch:b.ch,st:b.status,ins:inShipOf(b)?'是':'否',cur:b.cur,fx:b.fx,rate:b.rate,fee:b.fee,twd:b.twd,n,c:cs.size,note:b.note}}));
+    sheet('集運單',[['集運單號','no',16],['出貨日期','date',12],['狀況','st',9],['商品單','bs',30],['國際運費','intl',10,M],['包材費','pack',9,M],['其他收費','other',9,M],['其他說明','on',20],['合計','tot',10,M],['備註','note',24]],
+      ships.map(x=>({no:x.no,date:x.date,st:x.status,bs:(x.bids||[]).map(id=>bById(id)?.no).filter(Boolean).join('、'),intl:x.intl,pack:x.pack,other:x.other,on:x.oNote,tot:xCost(x),note:x.note})));
+    sheet('其他包材支出',[['日期','date',12],['項目','item',30],['金額','amt',10,M],['記錄人','by',10]],fundItems.map(x=>({date:x.date,item:x.item,amt:x.amt,by:uname(x._by||x.by)})));
+    sheet('聯絡本',[['類型','type',8],['稱呼／名稱','name',20],['姓名／聯絡人','who',14],['電話','tel',14],['LINE／IG','line',16],['會員編號','mem',12],['地址／門市','addr',30],['網址','url',30],['費用','price',24],['備註','note',24]],
+      vendors.map(v=>({type:v.type,name:v.name,who:v.who,tel:v.tel,line:v.line,mem:v.mem,addr:v.addr,url:v.url,price:v.price,note:v.note})));
+    const F=fund();sheet('經費摘要',[['項目','k',24],['金額','v',12,M]],[{k:'包材運費經費（已收）',v:F.inc},{k:'未付款訂單還會收',v:F.pend},{k:'國際運費',v:F.intl},{k:'集運包材',v:F.xpack},{k:'其他收費',v:F.extra},{k:'台灣出貨紙箱',v:F.boxC},{k:'其他包材',v:F.other},{k:'已支出合計',v:F.out},{k:'剩餘資金',v:F.bal}]);
+    await saveWB(wb,`代購資料紀錄_${today().replace(/\//g,'')}.xlsx`);$('xlMsg').textContent=`✓ 已匯出資料紀錄（${ol.length} 筆訂單明細、${products.length} 個商品、${batches.length} 張商品單）`}
+  catch(err){$('xlMsg').textContent='匯出失敗：'+(err?.message||err)}btn.disabled=false};
 
 /* ---------- 庫存確認：已上架商品的官網有沒有貨 ---------- */
 $('chkStk').onclick=async()=>{
