@@ -125,7 +125,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <div>
 <div class="row">
 <div><label for="cust">訂購人 <span style="color:#c0392b">*</span></label><input id="cust" list="custList" autocomplete="off" placeholder="例如：IG 小美" aria-describedby="custErr"><datalist id="custList"></datalist><p id="custErr" class="errt hide">請輸入訂購人</p></div>
-<div><label for="q">搜尋商品</label><input id="q" type="search" placeholder="輸入關鍵字"></div>
+<div><label for="q">搜尋商品</label><input id="q" type="search" autocomplete="off" placeholder="輸入關鍵字"></div>
 </div>
 <div style="margin-top:8px"><label for="odate">下單日期</label><input id="odate" type="date"></div>
 <div id="cats" class="cats" role="group" aria-label="通路"></div>
@@ -184,7 +184,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <p id="xlMsg" class="cmsg" style="margin:4px 0 0"></p>
 <div id="oPane">
 <div class="row" style="margin-top:12px">
-<div><label for="oq">搜尋客人</label><input id="oq" type="search" placeholder="名稱或商品"></div>
+<div><label for="oq">搜尋客人</label><input id="oq" type="search" autocomplete="off" placeholder="名稱或商品"></div>
 <div><label for="ov">檢視</label><select id="ov"><option value="o">依訂單</option><option value="c">依客人</option></select></div>
 <div><label for="okind">類型</label><select id="okind"><option value="">全部</option><option value="n">一般</option><option value="pre">預購</option><option value="stock">庫存</option></select></div>
 <div><label for="of">狀態</label><select id="of"><option value="">全部</option><option>未付款</option><option>已付款</option><option>已出貨</option><option>已完成</option></select></div>
@@ -195,7 +195,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <div id="wPane" class="hide">
 <div class="sum" id="wSum"></div>
 <div class="row" style="margin-top:12px">
-<div><label for="wq">搜尋顧客或商品</label><input id="wq" type="search" placeholder="例如 小美、坐娃、CHIMMY"></div>
+<div><label for="wq">搜尋顧客或商品</label><input id="wq" type="search" autocomplete="off" placeholder="例如 小美、坐娃、CHIMMY"></div>
 <div><label for="wf">付款狀況</label><select id="wf"><option value="">全部</option><option value="paid">只看有付款（含訂金）</option><option value="unpaid">只看未付款</option></select></div>
 <div><label for="wCh">通路</label><select id="wCh"><option value="">全部通路</option></select></div>
 </div>
@@ -209,11 +209,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <div class="seg" id="eseg" role="group" aria-label="成立訂單分類" style="background:var(--soft)"><button type="button" data-e="b" aria-pressed="true">商品單（官網已下單）</button><button type="button" data-e="o" aria-pressed="false">已成立的客人訂單</button></div>
 <div id="ePaneB">
 <div class="row" style="margin-top:12px;align-items:center"><p style="font-size:13px;color:var(--mute);margin:0;flex:1">商品單＝你在官網下的一張單。商品寄到集運倉後按「🚚 去集運」，就會移到「集運」分頁追蹤。</p><button id="hAdd" class="p" style="flex:0 0 auto">＋ 新增商品單</button></div>
-<div class="row" style="margin-top:10px"><div><label for="hq">搜尋商品單（單號、客人、商品、角色）</label><input id="hq" type="search" placeholder="例如 LS589007、小美、坐娃、CHIMMY"></div></div>
+<div class="row" style="margin-top:10px"><div><label for="hq">搜尋商品單（單號、客人、商品、角色）</label><input id="hq" type="search" autocomplete="off" placeholder="例如 LS589007、小美、坐娃、CHIMMY"></div></div>
 <div id="hList" class="olist"></div>
 </div>
 <div id="ePaneO" class="hide">
-<div class="row" style="margin-top:12px"><div><label for="eq">搜尋訂單（客人、商品、角色、商品單號、後五碼）</label><input id="eq" type="search" placeholder="例如 小美、坐娃、LS589007、12345"></div></div>
+<div class="row" style="margin-top:12px"><div><label for="eq">搜尋訂單（客人、商品、角色、商品單號、後五碼）</label><input id="eq" type="search" autocomplete="off" placeholder="例如 小美、坐娃、LS589007、12345"></div></div>
 <div id="elist" class="olist"></div>
 </div>
 </section>
@@ -240,7 +240,7 @@ dialog h2{margin:0;font-size:20px}
 </style>
 <section id="v-prod" class="hide">
 <div class="row">
-<div><label for="pq">搜尋</label><input id="pq" type="search" placeholder="商品名稱"></div>
+<div><label for="pq">搜尋</label><input id="pq" type="search" autocomplete="off" placeholder="商品名稱"></div>
 <div><label for="pc">通路</label><select id="pc"><option value="">全部通路</option></select></div>
 <div><label for="pf">顯示</label><select id="pf"><option value="">全部</option><option value="on">上架中</option><option value="off">未上架</option></select></div>
 <button id="addP" class="p" style="flex:0 0 auto">＋ 新增商品</button>
@@ -345,7 +345,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <section id="v-acct" class="hide">
 <div class="sum" id="aSum"></div>
 <div class="seg" id="aseg" role="group" aria-label="入帳狀態" style="background:var(--soft);margin-top:12px"><button type="button" data-a="wait" aria-pressed="true">待入帳</button><button type="button" data-a="due" aria-pressed="false">還沒付清</button><button type="button" data-a="done" aria-pressed="false">已入帳</button><button type="button" data-a="all" aria-pressed="false">全部</button></div>
-<div class="row" style="margin-top:10px"><div><label for="aq">搜尋（客人、後五碼、商品）</label><input id="aq" type="search"></div></div>
+<div class="row" style="margin-top:10px"><div><label for="aq">搜尋（客人、後五碼、商品）</label><input id="aq" type="search" autocomplete="off"></div></div>
 <p style="font-size:13px;color:var(--mute);margin:6px 0 0">已取件的訂單會變成「已完成」，出現在「待入帳」。確認錢都收到、對好帳後按「✓ 已入帳」。</p>
 <div id="aList" class="olist"></div>
 </section>
@@ -374,7 +374,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 </div>
 <div class="row" style="margin-top:12px">
 <div class="seg" id="kseg" role="group" aria-label="包貨狀態" style="background:var(--soft);flex:1 1 100%"><button type="button" data-ks="todo" aria-pressed="true">待包貨</button><button type="button" data-ks="sent" aria-pressed="false">已寄出</button><button type="button" data-ks="got" aria-pressed="false">已取件</button></div><select id="kf" class="hide" aria-hidden="true" tabindex="-1"><option value="todo"></option><option value="sent"></option><option value="got"></option></select>
-<div><label for="kq">搜尋客人</label><input id="kq" type="search" placeholder="名稱或商品"></div>
+<div><label for="kq">搜尋客人</label><input id="kq" type="search" autocomplete="off" placeholder="名稱或商品"></div>
 </div>
 <div id="klist" class="olist"></div>
 <div id="kMsgSet" class="set hide" style="margin-top:12px"><h2>通知合併的文字</h2><textarea id="kMsgT" rows="3"></textarea><div class="row" style="margin-top:6px"><button id="kMsgSave" class="p" style="flex:0 0 auto">儲存文字</button><button id="kMsgReset" type="button" style="flex:0 0 auto">改回預設</button><span id="kMsgM" style="font-size:14px;color:var(--mute)"></span></div></div>
@@ -398,7 +398,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <section id="v-vend" class="hide">
 <p id="vImpMsg" class="cmsg" style="margin:0 0 8px"></p>
 <div class="row">
-<div><label for="vq">搜尋</label><input id="vq" type="search" placeholder="名稱、聯絡人、備註"></div>
+<div><label for="vq">搜尋</label><input id="vq" type="search" autocomplete="off" placeholder="名稱、聯絡人、備註"></div>
 <div><label for="vf">類型</label><select id="vf"><option value="">全部</option><option>客戶</option><option>集運倉</option><option>包材商</option><option>其他</option></select></div>
 <button id="vAddBtn" class="p" style="flex:0 0 auto">＋ 新增聯絡人</button>
 <button id="vImp" type="button" style="flex:0 0 auto">從訂單匯入客人</button>
@@ -470,7 +470,7 @@ details summary{cursor:pointer;color:var(--acc);font-weight:500;margin-top:10px}
 <div class="hide"><label for="hExNote">附加金額說明</label><input id="hExNote" placeholder="例如：加固、合箱、倉租"></div>
 <div><label for="hNote">備註</label><input id="hNote"></div>
 <h2 style="font-size:16px;margin-top:6px">這張單包含哪些客人的商品</h2>
-<div><label for="hQ">搜尋商品或客人</label><input id="hQ" type="search"></div>
+<div><label for="hQ">搜尋商品或客人</label><input id="hQ" type="search" autocomplete="off"></div>
 <p id="hCnt" style="margin:0;font-size:14px;color:var(--acc);font-weight:700"></p>
 <p id="hKgEst" class="cmsg"></p>
 <div id="hLines"></div>
@@ -638,13 +638,14 @@ function renderProducts(){
   if(curCat&&!chs.includes(curCat))curCat='';
   $('cats').innerHTML=chs.length>1||(chs.length===1&&chs[0]!=='未分類')?['',...chs].map(c=>`<button data-c="${esc(c)}" aria-pressed="${c===curCat}">${c?esc(c):'全部'}</button>`).join(''):'';
   const list=products.filter(p=>p.listed&&pkind(p)===preMode&&(!curCat||(p.channel||'未分類')===curCat)&&(!q||(p.name||'').toLowerCase().includes(q)));
-  if(!list.length){$('plist').innerHTML=`<div class="empty">${preMode&&!products.some(p=>pkind(p)===preMode&&p.listed)?`還沒有${preMode==='pre'?'預購':'庫存'}商品。到「商品」分頁編輯商品，把「商品類型」選成「${preMode==='pre'?'預購':'庫存'}」就會出現在這裡。`:products.length?'沒有符合的上架商品':'還沒有商品。到「商品」分頁新增，或把官方網址傳給 Claude 幫你建立。'}</div>`;return}
-  $('plist').innerHTML=list.map(p=>{
+  if(!list.length){$('plist').innerHTML=`<div class="empty">${q?`搜尋「${esc($('q').value.trim())}」沒有符合的商品。<br><button type="button" id="qClr" style="margin-top:8px">清除搜尋</button>`:preMode&&!products.some(p=>pkind(p)===preMode&&p.listed)?`還沒有${preMode==='pre'?'預購':'庫存'}商品。到「商品」分頁編輯商品，把「商品類型」選成「${preMode==='pre'?'預購':'庫存'}」就會出現在這裡。`:products.length?'沒有符合的上架商品':'還沒有商品。到「商品」分頁新增，或把官方網址傳給 Claude 幫你建立。'}</div>`;return}
+  const qbar=q?`<div style="display:flex;align-items:center;gap:8px;background:#fff6e5;border:1px solid #f0dcb0;border-radius:12px;padding:8px 12px;font-size:14px"><span style="flex:1">🔍 正在搜尋「${esc($('q').value.trim())}」，只顯示 ${list.length} 個商品</span><button type="button" id="qClr" style="min-height:36px;padding:0 12px">清除搜尋</button></div>`:'';
+  $('plist').innerHTML=qbar+list.map(p=>{
     const vs=p.variants?.length?p.variants:['單一款'];
     const stk=pkind(p)==='stock'&&p.variantStock;const so=stk?vs.filter(v=>stockLeft(p,v)<=0):(p.soldOut||[]);const multi=new Set(vs.map(v=>vprice(p,v))).size>1;const vp=v=>(multi?` <small style="color:var(--acc);font-weight:700">${money(vprice(p,v))}</small>`:'')+(stk&&stockLeft(p,v)>0?` <small style="color:#3f7d4e">剩${stockLeft(p,v)}</small>`:'');
     return `<div class="pc"><div class="ph">${img(p)}</div><div class="bd">${p.channel?`<span class="chtag">${esc(p.channel)}</span>`:''}<div class="hd"><h3>${pkind(p)?KTAG[pkind(p)]+' ':''}${esc(p.name)}${pkind(p)==='stock'?`<br><small style="font-weight:700;color:${stockLeft(p)>0?'#3f7d4e':'#c0392b'}">庫存剩 ${stockLeft(p)} 件</small>`:''}${p.release?`<br><small style="font-weight:400;color:var(--mute)">${esc(p.release)}</small>`:''}</h3><div class="pr">${(()=>{const ps=vs.map(v=>vprice(p,v)),lo=Math.min(...ps),hi=Math.max(...ps);return lo===hi?money(lo):money(lo)+'～'+money(hi)})()}</div></div>${olinks(p)}${so.length?`<div style="font-size:13px;color:var(--acc)">售罄：${so.map(esc).join('、')}</div>`:''}<div class="chips">${vs.map(v=>{const c=cnt(p.id,v);return so.includes(v)?`<button class="so" data-p="${esc(p.id)}" data-v="${esc(v)}" aria-label="加入 ${esc(v)}（售罄）"><s>${esc(v)}</s>${vp(v)}<small>售罄</small>${c?`<b>${c}</b>`:''}</button>`:`<button data-p="${esc(p.id)}" data-v="${esc(v)}" aria-label="加入 ${esc(v)} ${money(vprice(p,v))}">${esc(v)}${vp(v)}${c?`<b>${c}</b>`:''}</button>`}).join('')}</div></div></div>`}).join('');
 }
-$('plist').onclick=e=>{const b=e.target.closest('button[data-p]');if(!b)return;const p=products.find(x=>x.id===b.dataset.p);if(!p)return;
+$('plist').onclick=e=>{if(e.target.id==='qClr'){$('q').value='';renderProducts();return}const b=e.target.closest('button[data-p]');if(!b)return;const p=products.find(x=>x.id===b.dataset.p);if(!p)return;
   const v=b.dataset.v;const l=cart.find(x=>x.pid===p.id&&x.variant===v);if(l)l.qty++;else cart.push({pid:p.id,name:p.name,variant:v,price:vprice(p,v),cost:vtwd(p,v)+(+p.pack||0),ship:+p.shipFee||0,qty:1});renderCart();renderProducts()};
 $('q').oninput=renderProducts;
 $('cats').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;curCat=b.dataset.c;renderProducts()};
@@ -1550,7 +1551,7 @@ $('logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
 /* 數字欄位：滑鼠滾輪不會改到數字 */
 document.addEventListener('wheel',e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='number'&&document.activeElement===t)t.blur()},{passive:true});
 /* 自動檢查新版本：網站更新後，手機上會跳出「有新版本」提示 */
-const APP_VER='202612302242';
+const APP_VER='20261231185342';
 async function verCheck(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_VER&&!document.getElementById('verBar')){const d=document.createElement('button');d.id='verBar';d.type='button';d.textContent='🔄 有新版本，點這裡更新';
     d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:99;background:var(--acc);color:#fff;border-radius:99px;padding:0 18px;min-height:44px;box-shadow:0 4px 14px #0003';
