@@ -732,7 +732,7 @@ function renderOrders(){
 <div class="meta">下單日期 ${esc(o.date)} · ${+o.count||0} 件${o.shipping?' · 含運':''}${o.packed?` · 📦 已包好（${esc(o.box||'')}箱${o.packedBy?'，'+esc(uname(o.packedBy)):''}）`:''}</div>${stamp(o)}
 ${(()=>{const x=ofin(o);return `<div class="fin">金額 ${money(x.amt)} · 成本 ${money(x.cost)}${x.act&&x.cost!==x.est?` <small style="color:var(--mute)">（預估 ${money(x.est)}）</small>`:''} · 運費 ${money(x.ship)} · <b>利潤 ${money(x.profit)}</b>${x.miss?' <small>（部分商品沒有成本資料）</small>':''}</div>`})()}
 ${(()=>{const y=opay(o);return `<div class="fin">已付款項 ${esc(o.paidType&&o.paidType!=='未付款'?o.paidType:(y.paid?'全額':'未付款'))} · 已付 ${money(y.paid)} · 未付 ${money(y.due)}${o.bank?` · 後五碼 ${esc(o.bank)}`:''}${y.over?`<br><span class="refund">⚠️ 多付 ${money(y.over)}，${o.refunded?'已內退 ✓':'要內退 '+money(y.over)}</span> <button data-rf="${esc(o.id)}" style="min-height:30px;padding:0 10px;font-size:12px">${o.refunded?'改回未退':'標記已內退'}</button>`:''}</div>`})()}
-<div class="it">${(o.items||[]).map(l=>`<div class="lnx">${esc(lname(l))}${l.variant!=='單一款'?'（'+esc(l.variant)+'）':''}×${+l.qty}${btag(l)}</div>`).join('')}</div>
+<div class="it">${(o.items||[]).map((l,i)=>`<div class="lnx">${esc(lname(l))}${l.variant!=='單一款'?'（'+esc(l.variant)+'）':''}×${+l.qty}${btag(l)}${l.fromStock?'<span class="bt s4">用庫存</span>':''}${useStockBtn(o,l,i)}</div>`).join('')}</div>
 <div class="act"><select data-s="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select>
 <button data-c="${esc(o.id)}" class="p">複製明細</button><button data-e="${esc(o.id)}">修改</button><button data-x="${esc(o.id)}" style="background:transparent;color:var(--acc)">${delArm===o.id?'確認刪除？':'刪除'}</button></div></div>`;
   /* 同一位客人還沒出貨的單排在一起 */
@@ -1372,6 +1372,42 @@ $('wList').addEventListener('click',async e=>{const b=e.target.closest('button[d
     const sp=products.find(x=>x.id===(l.sid||l.pid+'-stock'));if(sp){const m={...(sp.variantStock||{})};m[l.variant]=Math.max((+m[l.variant]||0)-(+l.qty||0),0);if(!m[l.variant])delete m[l.variant];
       const tot=Object.values(m).reduce((x,y)=>x+(+y||0),0);await db.doc('products/'+sp.id).update({variantStock:m,stock:tot,variants:(sp.variants||[]).filter(v=>v in m||stockLeft(sp,v)<0)})}
     $('wMsg').textContent='已取消這筆庫存進貨，庫存也扣掉了'}catch(err){alert('取消失敗：'+(err?.message||err))}},true);
+/* ---------- 客人訂單改用庫存：把庫存（連同它的商品單編號）移進客人的訂單 ---------- */
+function stockIds(l){const p=products.find(x=>x.id===l.pid);if(pkind(p)==='stock')return{base:p.fromPid||String(p.id).replace(/-stock$/,''),sid:p.id};return{base:l.pid,sid:l.pid+'-stock'}}
+function stockSrc(l){/* 回傳可用的庫存來源：有商品單的庫存進貨＋手上現貨 */
+  const {base,sid}=stockIds(l),sp=products.find(x=>x.id===sid);if(!sp)return[];const v=l.variant||'單一款';
+  let left=Math.max(stockLeft(sp,v),0);if(!left)return[];const sb=intOrders.find(o=>o.id==='stockbuy'),r=[];let inBuy=0;
+  (sb?.items||[]).forEach((x,i)=>{if((x.sid||x.pid+'-stock')!==sid||(x.variant||'單一款')!==v||!(+x.qty>0))return;inBuy+=+x.qty;const b=x.bid&&bById(x.bid);const n=Math.min(+x.qty,left);if(n>0){left-=n;r.push({i,n,bid:b?b.id:null,label:b?`${b.no}・${b.status}`:'庫存進貨（還沒放進商品單）',cost:x.cost})}});
+  if(left>0)r.push({i:-1,n:left,bid:null,label:'手上現貨（沒有商品單）'});return r.map(x=>({...x,sid,base,sp}))}
+function useStockBtn(o,l,i){if(o.internal||!db)return'';if(l.fromStock)return ` <button type="button" data-ub="${esc(o.id+'|'+i)}" style="min-height:28px;padding:0 8px;font-size:12px;background:transparent;color:var(--acc)">↩ 退回庫存</button>`;
+  if(l.stock||(l.bid&&bById(l.bid)))return'';const src=stockSrc(l);if(!src.length)return'';const n=src.reduce((a,x)=>a+x.n,0);
+  return ` <button type="button" data-us="${esc(o.id+'|'+i)}" style="min-height:28px;padding:0 10px;font-size:12px;background:#e4efe6;color:#2f6b3d">📦 用庫存（有 ${n}）</button>`}
+async function spAdj(sp,v,d){const m={...(sp.variantStock||{})};m[v]=Math.max((+m[v]||0)+d,0);if(!m[v])delete m[v];const vs=[...(sp.variants||[])];if(d>0&&!vs.includes(v))vs.push(v);
+  await db.doc('products/'+sp.id).update({variantStock:m,stock:Object.values(m).reduce((x,y)=>x+(+y||0),0),variants:vs.filter(x=>x in m||stockLeft(sp,x)<0)})}
+async function useStock(oid,i){const o=orders.find(x=>x.id===oid),l=o?.items?.[i];if(!l)return;const src=stockSrc(l);if(!src.length){alert('這個款式目前沒有庫存');return}
+  const nm=lname(l)+(l.variant!=='單一款'?'（'+l.variant+'）':'');let pick=src[0];
+  if(src.length>1){const a=prompt(`${nm} 要用哪一批庫存？輸入編號：\n`+src.map((x,k)=>`${k+1}. ${x.label}　有 ${x.n} 個`).join('\n'),'1');if(a==null)return;pick=src[(+a||0)-1];if(!pick){alert('編號不對');return}}
+  const k=Math.min(+l.qty||0,pick.n);
+  if(src.length===1&&!confirm(`把庫存的「${nm}」×${k} 放進 ${o.customer||'這張訂單'}？\n來源：${pick.label}${(+l.qty||0)>k?`\n（庫存只有 ${k} 個，剩下 ${l.qty-k} 個還是要下單）`:''}`))return;
+  const sb=intOrders.find(x=>x.id==='stockbuy');
+  const mine=pick.i>=0?{...l,qty:k,fromStock:true,sid:pick.sid,...(pick.bid?{bid:pick.bid}:{})}:{...l,pid:pick.sid,qty:k,stock:true,fromStock:true,sid:pick.sid,base:pick.base};
+  if(pick.i>=0&&!pick.bid){delete mine.fromStock;mine.fromStockWait=true}
+  const rest=(+l.qty||0)-k,items=o.items.flatMap((x,j)=>j!==i?[x]:rest>0?[mine,{...l,qty:rest}]:[mine]);
+  try{await db.doc('orders/'+oid).update({items});
+    if(pick.i>=0){const its=sb.items.map(x=>({...x}));its[pick.i].qty-=k;await db.doc('orders/stockbuy').update({items:its.filter(x=>+x.qty>0)});await spAdj(pick.sp,l.variant||'單一款',-k)}
+  }catch(err){alert('儲存失敗：'+(err?.message||err))}}
+async function unuseStock(oid,i){const o=orders.find(x=>x.id===oid),l=o?.items?.[i];if(!l?.fromStock)return;const nm=lname(l)+(l.variant!=='單一款'?'（'+l.variant+'）':'');
+  if(!confirm(`把「${nm}」×${l.qty} 退回庫存？\n這一項會回到「還沒下單」，庫存加回 ${l.qty} 個。`))return;
+  const {fromStock,stock,bid,sid,base,...rest}=l;const back=l.stock?{...rest,pid:base||rest.pid}:rest;
+  const same=x=>!x.stock&&!x.bid&&!x.fromStock&&x.pid===back.pid&&x.variant===back.variant&&+x.price===+back.price;let its0=o.items.map((x,j)=>j===i?back:x);const mj=its0.findIndex((x,j)=>j!==i&&same(x));if(mj>=0){its0[mj]={...its0[mj],qty:(+its0[mj].qty||0)+(+back.qty||0)};its0=its0.filter((_,j)=>j!==i)}
+  try{await db.doc('orders/'+oid).update({items:its0});
+    if(!l.stock){const sb=intOrders.find(x=>x.id==='stockbuy');const its=(sb?.items||[]).map(x=>({...x}));const j=its.findIndex(x=>(x.sid||x.pid+'-stock')===sid&&x.variant===l.variant&&(x.bid||null)===(bid||null));
+      if(j>=0)its[j].qty+=+l.qty;else its.push({pid:rest.pid,name:l.name,variant:l.variant,qty:+l.qty,price:0,cost:vtwd(products.find(p=>p.id===rest.pid)||{},l.variant),ship:0,sid,stockBuy:true,at:Date.now(),...(bid?{bid}:{})});
+      await db.doc('orders/stockbuy').set({...(sb?{...sb,id:undefined}:{created:Date.now(),date:today()}),internal:true,customer:'（庫存進貨）',status:'已付款',items:its});
+      const sp=products.find(x=>x.id===sid);if(sp)await spAdj(sp,l.variant||'單一款',+l.qty)}
+  }catch(err){alert('儲存失敗：'+(err?.message||err))}}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-us],button[data-ub]');if(!b)return;e.stopPropagation();const [oid,i]=(b.dataset.us||b.dataset.ub).split('|');
+  b.disabled=true;(b.dataset.us?useStock:unuseStock)(oid,+i).finally(()=>{b.disabled=false})},true);
 async function addStockBuy(p,v,n){/* 多買的放庫存：庫存商品加數量，並記一筆「庫存進貨」讓它可以勾進商品單；回傳那一行的 key */
   const sid=pkind(p)==='stock'?p.id:p.id+'-stock',s=products.find(x=>x.id===sid);
   if(s){const vs=s.variants?.length?[...s.variants]:[];if(!vs.includes(v))vs.push(v);const m={...(s.variantStock||{})};m[v]=(+m[v]||0)+n;
@@ -1551,7 +1587,7 @@ $('logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
 /* 數字欄位：滑鼠滾輪不會改到數字 */
 document.addEventListener('wheel',e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='number'&&document.activeElement===t)t.blur()},{passive:true});
 /* 自動檢查新版本：網站更新後，手機上會跳出「有新版本」提示 */
-const APP_VER='20261231185342';
+const APP_VER='20270102162738';
 async function verCheck(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_VER&&!document.getElementById('verBar')){const d=document.createElement('button');d.id='verBar';d.type='button';d.textContent='🔄 有新版本，點這裡更新';
     d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:99;background:var(--acc);color:#fff;border-radius:99px;padding:0 18px;min-height:44px;box-shadow:0 4px 14px #0003';
