@@ -695,8 +695,8 @@ $('save').onclick=async()=>{
   if(!checkForm())return msg('還有必填欄位沒填，請看紅框');
   const o=curOrder();$('save').disabled=true;
   try{
-    if(editingId){const ex=orders.find(x=>x.id===editingId)||{};const {id:_i,...keep}=ex;await db.doc('orders/'+editingId).set({...keep,...o,status:ex.status||'未付款',created:ex.created||Date.now(),updated:Date.now()})}
-    else await db.collection('orders').add({...o,status:'未付款',created:Date.now()});
+    if(editingId){const ex=orders.find(x=>x.id===editingId)||{};const {id:_i,...keep}=ex;await db.doc('orders/'+editingId).set({...keep,...o,status:autoSt(o,ex.status),created:ex.created||Date.now(),updated:Date.now()})}
+    else await db.collection('orders').add({...o,status:autoSt(o,'未付款'),created:Date.now()});
     msg(`已儲存 ${o.customer||'訂單'}，明細可在「訂單」分頁再複製`);resetOrder();
   }catch(e){msg('儲存失敗：'+(e?.code==='quota_exceeded'?'空間已滿':'請再試一次'))}
   $('save').disabled=false;
@@ -717,6 +717,10 @@ function ofin(o){let amt=0,cost=0,est=0,ship=0,miss=0,act=0,pend=0;const W=bWeig
     if(b&&+b.twd&&W[l.bid]>0){const a=Math.round(+b.twd*e/W[l.bid]);cost+=a;act+=a}
     else{cost+=e;if(!l.stock)pend+=q}});
   return{amt,cost,est,act,pend,ship,profit:amt-cost-ship,miss}}
+/* 付款方式 → 訂單狀態：開單選了訂金／全額／其他，訂單就算已付款 */
+function autoSt(o,cur){if(['已出貨','已完成'].includes(cur))return cur;return (o.paidType&&o.paidType!=='未付款')||(+o.paid||0)>0?'已付款':'未付款'}
+const SOPT=[['st:未付款','未付款'],['pt:五成訂金','已付訂金'],['pt:全額','已付全額'],['st:已付款','已付款（其他）'],['st:已出貨','已出貨'],['st:已完成','已完成']];
+function stVal(o){if(o.status==='已付款'){if(o.paidType==='五成訂金')return'pt:五成訂金';if(o.paidType==='全額')return'pt:全額';return'st:已付款'}return'st:'+(o.status||'未付款')}
 function opay(o){const sub=+o.subtotal||0,f=pay(sub).full;let pd=+o.paid||0;if(!pd&&['已付款','已出貨','已完成'].includes(o.status))pd=f;return{full:f,paid:pd,due:Math.max(sub-pd,0),over:Math.max(pd-sub,0)}}
 const isPlaced=o=>(o.items||[]).length>0&&(o.items||[]).every(l=>l.stock||(l.bid&&bById(l.bid)));
 function renderOrders(){
@@ -733,7 +737,7 @@ function renderOrders(){
 ${(()=>{const x=ofin(o);return `<div class="fin">金額 ${money(x.amt)} · 成本 ${money(x.cost)}${x.act&&x.cost!==x.est?` <small style="color:var(--mute)">（預估 ${money(x.est)}）</small>`:''} · 運費 ${money(x.ship)} · <b>利潤 ${money(x.profit)}</b>${x.miss?' <small>（部分商品沒有成本資料）</small>':''}</div>`})()}
 ${(()=>{const y=opay(o);return `<div class="fin">已付款項 ${esc(o.paidType&&o.paidType!=='未付款'?o.paidType:(y.paid?'全額':'未付款'))} · 已付 ${money(y.paid)} · 未付 ${money(y.due)}${o.bank?` · 後五碼 ${esc(o.bank)}`:''}${y.over?`<br><span class="refund">⚠️ 多付 ${money(y.over)}，${o.refunded?'已內退 ✓':'要內退 '+money(y.over)}</span> <button data-rf="${esc(o.id)}" style="min-height:30px;padding:0 10px;font-size:12px">${o.refunded?'改回未退':'標記已內退'}</button>`:''}</div>`})()}
 <div class="it">${(o.items||[]).map((l,i)=>`<div class="lnx">${esc(lname(l))}${l.variant!=='單一款'?'（'+esc(l.variant)+'）':''}×${+l.qty}${btag(l)}${l.fromStock?'<span class="bt s4">用庫存</span>':''}${useStockBtn(o,l,i)}</div>`).join('')}</div>
-<div class="act"><select data-s="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select>
+<div class="act"><select data-s="${esc(o.id)}" aria-label="狀態">${SOPT.map(([v,t])=>`<option value="${v}"${v===stVal(o)?' selected':''}>${t}</option>`).join('')}</select>
 <button data-c="${esc(o.id)}" class="p">複製明細</button><button data-e="${esc(o.id)}">修改</button><button data-x="${esc(o.id)}" style="background:transparent;color:var(--acc)">${delArm===o.id?'確認刪除？':'刪除'}</button></div></div>`;
   /* 同一位客人還沒出貨的單排在一起 */
   const paint=(list,el,empty)=>{const OPEN=['未付款','已付款'],units=[],seen=new Map();
@@ -749,7 +753,11 @@ $('oseg').onclick=e=>{const b=e.target.closest('button[data-o]');if(!b)return;do
 $('eseg').onclick=e=>{const b=e.target.closest('button[data-e]');if(!b)return;document.querySelectorAll('#eseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('ePaneB').classList.toggle('hide',b.dataset.e!=='b');$('ePaneO').classList.toggle('hide',b.dataset.e!=='o')};
 $('eq').oninput=renderOrders;$('hq').oninput=renderShip;
 $('oq').oninput=renderOrders;$('of').onchange=renderOrders;$('ov').onchange=renderOrders;$('okind').onchange=renderOrders;
-$('olist').onchange=async e=>{const s=e.target.closest('select[data-s]');if(!s||!db)return;try{await db.doc('orders/'+s.dataset.s).update({status:s.value})}catch{s.value=orders.find(o=>o.id===s.dataset.s)?.status}};
+$('olist').onchange=async e=>{const s=e.target.closest('select[data-s]');if(!s||!db)return;const o=orders.find(x=>x.id===s.dataset.s);if(!o)return;const [k,v]=s.value.split(':');let up;
+  if(k==='pt'){const p=pay(+o.subtotal||0),pd=+o.paid||0;up={status:'已付款',paidType:v,paid:v==='全額'?Math.max(pd,p.full):(pd>0?pd:p.dep)}}
+  else if(v==='未付款'){if((+o.paid||0)>0&&!confirm(`改成未付款？\n已付的 ${money(+o.paid)} 會清成 0。`)){s.value=stVal(o);return}up={status:'未付款',paidType:'未付款',paid:0}}
+  else up={status:v};
+  try{await db.doc('orders/'+o.id).update(up)}catch(err){alert('儲存失敗：'+(err?.message||err));s.value=stVal(o)}};
 $('elist').onchange=e=>$('olist').onchange(e);$('elist').onclick=e=>$('olist').onclick(e);
 $('olist').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.c){const o=orders.find(x=>x.id===b.dataset.c);const t=mingxi(o);try{await navigator.clipboard.writeText(t);b.textContent='已複製'}catch{b.textContent='複製失敗'}setTimeout(()=>b.textContent='複製明細',2000)}
@@ -1587,7 +1595,7 @@ $('logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
 /* 數字欄位：滑鼠滾輪不會改到數字 */
 document.addEventListener('wheel',e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='number'&&document.activeElement===t)t.blur()},{passive:true});
 /* 自動檢查新版本：網站更新後，手機上會跳出「有新版本」提示 */
-const APP_VER='20270102162738';
+const APP_VER='20270103013646';
 async function verCheck(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_VER&&!document.getElementById('verBar')){const d=document.createElement('button');d.id='verBar';d.type='button';d.textContent='🔄 有新版本，點這裡更新';
     d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:99;background:var(--acc);color:#fff;border-radius:99px;padding:0 18px;min-height:44px;box-shadow:0 4px 14px #0003';
