@@ -771,6 +771,11 @@ function lineActual(l){const W=bWeights(),b=l.bid&&bById(l.bid),q=+l.qty||0,p=pr
   if(b&&+b.twd&&W[l.bid]>0){return{v:Math.round(+b.twd*e/W[l.bid]),act:true}}return{v:e,act:false}}
 function stockBuyInfo(p){const ls=[];intOrders.forEach(o=>(o.items||[]).forEach(l=>{if((l.sid||l.pid+'-stock')===p.id)ls.push(l)}));
   if(!ls.length)return '';return `<div style="font-size:12px;margin-top:2px">${ls.map(l=>{const a=lineActual(l);return `<div>📦 ${esc(l.variant)} ×${+l.qty} ${btag(l)} · ${a.act?'實際成本':'預估成本'} ${money(a.v)}</div>`}).join('')}</div>`}
+function prodOrderInfo(p){/* 一般／預購商品：列出客人訂的這個商品在哪張商品單 */
+  const g=new Map();orders.forEach(o=>(o.items||[]).forEach(l=>{if(l.pid!==p.id)return;const b=l.bid&&bById(l.bid);const k=b?b.id:(l.stock?'stock':'none');
+    if(!g.has(k))g.set(k,{b,k,vs:new Map(),cs:new Set()});const G=g.get(k),v=l.variant||'單一款';G.vs.set(v,(G.vs.get(v)||0)+(+l.qty||0));G.cs.add((o.customer||'').trim())}));
+  if(!g.size)return '';const ord=[...g.values()].sort((a,b)=>(a.b?0:1)-(b.b?0:1)||String(b.b?.date||'').localeCompare(String(a.b?.date||'')));
+  return `<div style="font-size:12px;margin-top:2px">${ord.map(G=>`<div>📦 ${G.b?btag({bid:G.b.id}):G.k==='stock'?'<span class="bt s4">庫存現貨</span>':'<span class="bt">還沒下單</span>'} ${esc([...G.vs].map(([v,q])=>(v==='單一款'?'':v+' ')+'×'+q).join('、'))} · ${G.cs.size} 位客人</div>`).join('')}</div>`}
 function renderProdAdmin(){
   const q=$('pq').value.trim().toLowerCase(),f=$('pf').value;
   const on=products.filter(p=>p.listed).length;
@@ -779,7 +784,7 @@ function renderProdAdmin(){
   $('pc').innerHTML='<option value="">全部通路</option>'+chs.map(c=>`<option${c===pc?' selected':''}>${esc(c)}</option>`).join('');
   $('chList').innerHTML=chs.filter(c=>c!=='未分類').map(c=>`<option value="${esc(c)}">`).join('');
   const list=products.filter(p=>(!q||(p.name||'').toLowerCase().includes(q))&&(!f||(f==='on')===!!p.listed)&&(!pc||(p.channel||'未分類')===pc));
-  $('prows').innerHTML=list.length?list.map(p=>`<div class="pr-row"><div class="th">${img(p)}</div><div><h3>${pkind(p)?KTAG[pkind(p)]+' ':''}${esc(p.name)}</h3>${pkind(p)==='stock'?`<div style="font-size:13px;font-weight:700;color:#3f7d4e">庫存 ${+p.stock||0} 件${p.variantStock?'（'+esc(stockTxt(p))+'）':''} · 已賣 ${(+p.stock||0)-stockLeft(p)} · 剩 ${stockLeft(p)}</div>${stockBuyInfo(p)}`:''}${olinks(p)}<div class="meta">${p.channel?esc(p.channel)+' · ':''}${money(p.price)}${p.origPrice?' · 原價 '+esc(p.origPrice):''} · ${p.variants?.length?p.variants.length+' 款':'單一款'}${p.weight!=null?` · ${+p.weight}g`:''}${p.dims?.length?` · 📐 ${esc(dimTxt(p.dims))}`:''}${p.shipFee!=null?` · 運費 ${money(p.shipFee)}`:''}${p.fee!=null?` · 代購費 ${money(p.fee)}`:''}${Object.keys(p.variantPrices||{}).length?` · <b>角色價 ${esc(Object.entries(p.variantPrices).map(([k,v])=>k+' '+money(v)).join('、'))}</b>`:''}${p.soldOut?.length?` · <span style="color:var(--acc)">售罄 ${esc(p.soldOut.join('、'))}</span>`:''}</div><span class="tag ${p.listed?'on':''}">${p.listed?'上架中':'未上架'}</span>${stamp(p)}</div>
+  $('prows').innerHTML=list.length?list.map(p=>`<div class="pr-row"><div class="th">${img(p)}</div><div><h3>${pkind(p)?KTAG[pkind(p)]+' ':''}${esc(p.name)}</h3>${pkind(p)==='stock'?`<div style="font-size:13px;font-weight:700;color:#3f7d4e">庫存 ${+p.stock||0} 件${p.variantStock?'（'+esc(stockTxt(p))+'）':''} · 已賣 ${(+p.stock||0)-stockLeft(p)} · 剩 ${stockLeft(p)}</div>${stockBuyInfo(p)}`:prodOrderInfo(p)}${olinks(p)}<div class="meta">${p.channel?esc(p.channel)+' · ':''}${money(p.price)}${p.origPrice?' · 原價 '+esc(p.origPrice):''} · ${p.variants?.length?p.variants.length+' 款':'單一款'}${p.weight!=null?` · ${+p.weight}g`:''}${p.dims?.length?` · 📐 ${esc(dimTxt(p.dims))}`:''}${p.shipFee!=null?` · 運費 ${money(p.shipFee)}`:''}${p.fee!=null?` · 代購費 ${money(p.fee)}`:''}${Object.keys(p.variantPrices||{}).length?` · <b>角色價 ${esc(Object.entries(p.variantPrices).map(([k,v])=>k+' '+money(v)).join('、'))}</b>`:''}${p.soldOut?.length?` · <span style="color:var(--acc)">售罄 ${esc(p.soldOut.join('、'))}</span>`:''}</div><span class="tag ${p.listed?'on':''}">${p.listed?'上架中':'未上架'}</span>${stamp(p)}</div>
 <div style="display:grid;gap:6px;justify-items:end"><label class="sw"><input type="checkbox" data-l="${esc(p.id)}"${p.listed?' checked':''}> 上架</label><button data-ed="${esc(p.id)}" style="min-height:36px">編輯</button></div></div>`).join(''):`<div class="empty">${products.length?'沒有符合的商品':'還沒有商品'}</div>`;
 }
 $('pq').oninput=renderProdAdmin;$('pc').onchange=renderProdAdmin;$('pf').onchange=renderProdAdmin;
@@ -1595,7 +1600,7 @@ $('logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
 /* 數字欄位：滑鼠滾輪不會改到數字 */
 document.addEventListener('wheel',e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='number'&&document.activeElement===t)t.blur()},{passive:true});
 /* 自動檢查新版本：網站更新後，手機上會跳出「有新版本」提示 */
-const APP_VER='20270103020738';
+const APP_VER='20270103022632';
 async function verCheck(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_VER&&!document.getElementById('verBar')){const d=document.createElement('button');d.id='verBar';d.type='button';d.textContent='🔄 有新版本，點這裡更新';
     d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:99;background:var(--acc);color:#fff;border-radius:99px;padding:0 18px;min-height:44px;box-shadow:0 4px 14px #0003';
